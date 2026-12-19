@@ -73,7 +73,7 @@ this design is in [feasibility §7](feasibility.md#7-audio-q5).
 | 2026-12-19 | Doom's mixer and frame statistics, 30 s title demo with `-wavout` (qemu-user) | a line from each every 10 s; up to 8 channels at once; the mix as before (peak −8.0 dBFS). Host figures only: the player's are what count |
 | 2026-12-19 | **Doom with sound on the player** (`self`, gain 50, attenuation 72) | works, per the owner. The mixer took 0.3–0.7% of one core, up to 8 channels; the whole game 12–16% at 35 fps; no underruns; menu Quit closed the audio cleanly |
 | 2026-12-19 | Music, 40 s title demo with `-wavout` (qemu-user) | "OPL_Init: Using driver 'disc'"; the title's music, then the demo's level music with the effects over it, no gaps. Music alone at `-musicgain 100`: about −31 dBFS RMS, the effects about −25; peak of the mix −8.1 dBFS. The mixer's CPU went from 0.7% to 15–16% of one core under qemu, so Nuked OPL3 is now most of its work; on the player that may be roughly double (the game thread runs about twice as slow there as under qemu) |
-| 2026-12-19 | **Music on the player**, Doom and Doom II (`c47a365`) | works, per the owner. The mixer took 30% of one core with Nuked OPL3 (0.3–0.7% without music), the whole game 41–44%; 35 fps held; no underruns |
+| 2026-12-19 | **Music on the player**, Doom and Doom II (`8f488d7`) | works, per the owner. The mixer took 30% of one core with Nuked OPL3 (0.3–0.7% without music), the whole game 41–44%; 35 fps held; no underruns |
 | 2026-12-19 | Music with no output (qemu-user, `-timedemo`) | "music: no mixer running, so no OPL", "music: none"; the timedemo as before (319 realtics) |
 
 Listen to the mix: `scripts/smoke.sh <qemu checkout> -- -iwad /doom/wad/freedoom1.wad -mb 16
