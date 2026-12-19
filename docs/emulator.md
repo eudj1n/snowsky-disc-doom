@@ -9,12 +9,13 @@ third-party apps. `scripts/guest.py` gives a disposable guest of that kind:
 
 ## What it needs
 
-- **A clean snowsky-disc-qemu checkout at or after `97a070c`.** Earlier revisions replayed old
-  keys to a restarted player, and V2.73's player crashed in a loop after an app. A git worktree
-  keeps it apart from your working copy:
-  `git -C ../snowsky-disc-qemu worktree add --detach /some/dir 97a070c`.
+- **A clean snowsky-disc-qemu checkout at or after `18a3473`.** From `97a070c` an opened input
+  device starts at its end (before it, V2.73's player replayed old keys and crashed in a loop
+  after an app). From `18a3473` the app supervisor's charger requests and Power-key listener
+  work, so apps run with `power_manage` and `long_press_exit` on. A git worktree keeps it
+  apart from your working copy: `git -C ../snowsky-disc-qemu worktree add --detach /some/dir 18a3473`.
 - **Its image, under that revision's tag:**
-  `docker build -t snowsky-disc-qemu-ci:97a070c /some/dir/emulator/docker`.
+  `docker build -t snowsky-disc-qemu-ci:18a3473 /some/dir/emulator/docker`.
 - **The firmware's `main_os/ota_v273` folder,** which the owner supplies. It is never
   committed, and its download link is never written down.
 
@@ -27,6 +28,7 @@ python3 scripts/guest.py launch apps/fbtest/fbtest
 python3 scripts/guest.py shot fbtest              # work/shots/fbtest.png, the live buffer
 python3 scripts/guest.py key play single          # play, volume_up, volume_down; single, double; power single
 python3 scripts/guest.py term doom                # SIGTERM to the app, the first step of a Power hold
+python3 scripts/guest.py power-hold doom          # Power hold (0x108): the supervisor ends the app
 python3 scripts/guest.py tap 60 60                # where it is seen on the screen, 0..359; --hold S
 python3 scripts/guest.py drag 180 200 180 130 --hold 1.5   # a drag, then held at its end
 python3 scripts/guest.py read apps/fbtest/fbtest.log
@@ -53,26 +55,29 @@ the image's `qemu-mipsel-static`, with plain files for the framebuffer and input
 `-timedemo demo1` by default, or `-- <arguments>`; `TERM_AFTER=<s>` sends SIGTERM. It writes
 `work/smoke/doom.log` and the framebuffer's pages as PNG.
 
-The install flow through the UI (Browse files → `app.json` → Install → home screen) has not
-been tried here. It uses `app.json`'s flags, so in the emulator it needs a manifest with `"n"`
-for both (see the gaps below). Never ship such a manifest.
+`launch` defaults to `--power-manage y --long-press-exit y`, as our `app.json` files say. The
+install flow through the UI (Browse files → `app.json` → Install → home screen) has not been
+tried here.
+
+**`power-hold` writes one `0x108` event** to `event0`, as the player's kernel does on a Power
+hold. The supervisor then sends SIGTERM to the app and returns to stock. Stock's own UI takes
+`0x108` for a power-off, so the command refuses unless the app runs and stock's UI does not.
 
 ## Gaps
 
-### Found 2026-12-19, with `fbtest`
+### Fixed in snowsky-disc-qemu `18a3473` (#88)
 
-Both are emulator gaps: the fix belongs in snowsky-disc-qemu, not here. `guest.py launch`
-therefore defaults to `--power-manage n --long-press-exit n`.
+Found 2026-12-19 with `fbtest`; both made the supervisor exit 1:
+1. **`power_manage: y`.** Before starting the app, the supervisor turns charging off with
+   `ioctl(/dev/sgm41513, 0x20004928)`, which returned ENOSYS. Now the emulator accepts it and
+   the matching "charging on" request, and keeps the last one in `emu/charging`.
+2. **`long_press_exit: y`.** The supervisor's Power listener reads `event0` non-blocking. It got
+   0 at the end of the plain file, where evdev returns EAGAIN, and ended the app. Now a dynamic
+   program gets EAGAIN there; a static one still gets 0, which our apps treat as EAGAIN.
 
-1. **`power_manage: y`.** Before starting the app, the supervisor sets the charger with
-   `ioctl(/dev/sgm41513, 0x20004928)`. The emulator does not model it, so the call returns
-   ENOSYS. The supervisor prints "App power: switch USB-C to sink and disable OTG: No such file
-   or directory" and exits 1 without starting the app. Seen with `QEMU_STRACE=1` on a manual
-   `mq_player --app`.
-2. **`long_press_exit: y`.** The supervisor's Power listener polls `event0` non-blocking.
-   In the emulator `event0` is a plain file, so `read()` returns 0 where evdev returns EAGAIN.
-   The supervisor takes that as a failure ("App session: power key listener failed"): it sends
-   SIGTERM to the app's group, sends SIGKILL after about 1 s, and exits 1.
+Checked with Doom on 2026-12-19 (`self y y`): it played; `emu/charging` was 0; `power-hold`
+gave "App session: power key held, returning to stock UI", Doom's SIGTERM exit, "Third-party
+app exited (0)" and stock's home screen.
 
 ### Known before
 
@@ -80,8 +85,8 @@ From [feasibility §10](feasibility.md#10-testing-before-a-player-q8):
 - **vsync:** a static program gets no timestamp from `FBIO_WAITFORVSYNC`, so use pan-only
   flips.
 - **Audio:** a static program has none.
-- **Power hold:** the viewer turns it into a guest power-off, so test SIGTERM instead
-  (`guest.py term <exe>`).
+- **Power hold:** the viewer turns it into a guest power-off; use `guest.py power-hold <exe>`.
+  Its real timing (the hold threshold, then about 1 s to SIGKILL) shows only on a player.
 - **Backlight:** `/sys/class/backlight` is not stubbed.
 
 The emulator also cannot show:

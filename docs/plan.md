@@ -16,7 +16,7 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 | 2026-12-19 | The engine built for the player (`make engine`): 81 objects, soft float | toolchain image | built, no errors (warnings off for upstream) |
 | 2026-12-19 | `fbtest`: static, soft float, 63 KB, flags `0x70001007` | `make check`, the emulator's `abi check` | both pass |
 | 2026-12-19 | `fbtest` launched by stock's own `fiio_init.sh` | stock V2.73 guest, emulator `97a070c` | upright card; Play and two touches seen in the right places; Play double ended it (exit 0); stock's UI and player came back |
-| 2026-12-19 | `power_manage y` and `long_press_exit y` | the same guest | both fail in the emulator, which lacks two pieces ([emulator.md](emulator.md#gaps)); launched with `n` |
+| 2026-12-19 | `power_manage y` and `long_press_exit y` | the same guest | both fail in the emulator, which lacks two pieces; launched with `n` (fixed later the same day, below) |
 | 2026-12-19 | Step 1: `src/doomgeneric_disc.c`, keys only; `doom` 581 KB, flags `0x70001007` | `make doom check`, `abi check` | both pass, no warnings |
 | 2026-12-19 | Step 2: `scripts/smoke.sh`, `-timedemo demo1`, `freedoom1.wad` | qemu-user, emulator `97a070c` | "timed 7117 gametics in 310 realtics", then Doom's usual `I_Error` exit (255); last frame upright; `TERM_AFTER=20` ends it through `I_Quit` |
 | 2026-12-19 | Step 3: Doom launched by stock | stock V2.73 guest, emulator `97a070c` | `doom.args` read (Phase 1, 16 MB zone); title demo upright and centred; Play ×4 started E1M1; Vol+ walked, Play double fired (ammo 50 → 49) |
@@ -30,7 +30,9 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 
 | 2026-12-19 | Step 4: touch stick, taps, bands; always-run; next weapon on Play double | the same guest | taps from the title to E1M1; drags walked and turned; a tap fired; the automap and the menu answered to the bands ([controls.md](controls.md#checked)). Use was sent with no door in front |
 
-**Next: step 6, on the player** (the owner), after the emulator's two gaps are fixed.
+| 2026-12-19 | Doom with `power_manage y`, `long_press_exit y`; Power hold | stock V2.73 guest, emulator `17834fc` (merged as `18a3473`, #88) | played; charging off; `guest.py power-hold doom` returned to stock through Doom's SIGTERM exit (status 0) ([emulator.md](emulator.md#gaps)) |
+
+**Next: step 6, on the player** (the owner).
 
 ## Steps
 
@@ -100,4 +102,4 @@ settles three questions:
 - the keys and touch (see `fbtest.log`);
 - whether `power_manage` and `long_press_exit` work as `y` (Power hold should end it).
 
-The emulator could not check the last one.
+The emulator now models the last one too, but only the player shows the real hold timing.

@@ -98,7 +98,7 @@ Verified unless marked otherwise; sources are in [docs/feasibility.md](docs/feas
 - `scripts/guest.py` drives a stock V2.73 guest (`up`, `power`, `card`, `launch`, `key`, `term`,
   `tap`, `shot`, `read`, `log`, `view`, `down`); `scripts/smoke.sh` runs `doom` headless under
   qemu-user, with no guest. It needs a clean snowsky-disc-qemu checkout at or
-  after `97a070c` and that revision's image (`snowsky-disc-qemu-ci:<rev7>`).
+  after `18a3473` and that revision's image (`snowsky-disc-qemu-ci:<rev7>`).
 - Sibling repositories under `~/IdeaProjects`:
   - `snowsky-disc-qemu` is the emulator. Its docs: `emulator/docs/{keys,touch,stock-init,limits}.md`,
     `research/docs/reports/third-party-apps.md` and `firmware/docs/reports/2.73.md`.

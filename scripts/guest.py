@@ -7,13 +7,14 @@ third-party apps. Each guest is its own Compose project, container and work volu
 no ports but the viewer's: the interactive emulator (volume snowsky-disc-work) is never
 touched. The card is dist/card/ (make card) as the guest's microSD.
 
-  guest.py up --reference QEMU --ota OTA     a clean snowsky-disc-qemu checkout (>= 97a070c)
+  guest.py up --reference QEMU --ota OTA     a clean snowsky-disc-qemu checkout (>= 18a3473)
                                              and the firmware's main_os/ota_v273 folder
   guest.py power on|off|reboot|cut|status    the guest's power (on = first boot too)
   guest.py card                              guest off: dist/card/ becomes the card again
   guest.py launch apps/fbtest/fbtest         ask stock to run an app, as its UI does
   guest.py key play single|double            a key: play, volume_up, volume_down; power single
   guest.py term doom                         SIGTERM to the app, as the supervisor's Power hold
+  guest.py power-hold doom                   Power hold (0x108) while the app runs: the supervisor ends it
   guest.py tap X Y [--hold S]                a touch, as seen on the screen (0..359); 0.3 s
   guest.py drag X0 Y0 X1 Y1 [--hold S]       a drag over ~0.3 s, then held S s (0.5) at its end
   guest.py shot NAME                         the live screen -> work/shots/NAME.png
@@ -35,7 +36,8 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-FIX = '97a070c76a778a205531c8e65c45fa27d8aa1bcc'  # the emulator's input devices start at their end
+# 97a070c: input devices start at their end; 18a3473: V2.73's app supervisor (power, Power hold).
+FIX = '18a3473fb5f07f9190509407c26c8b1240feaed1'
 GUEST = '/work/rootfs'
 CARD = '/tmp/sdcard'
 
@@ -129,7 +131,8 @@ def up(args, state_path):
     if subprocess.run(git + ['status', '--porcelain'], capture_output=True, text=True).stdout.strip():
         raise SystemExit('The emulator checkout has changes: use a clean checkout (a git worktree)')
     if subprocess.run(git + ['merge-base', '--is-ancestor', FIX, 'HEAD']).returncode:
-        raise SystemExit(f'The emulator checkout is older than {FIX[:7]}: a restarted player would replay old keys')
+        raise SystemExit(f'The emulator checkout is older than {FIX[:7]}: apps with power_manage or '
+                         'long_press_exit on would not start, and older ones replay keys to stock')
     if not list(ota.glob('rootfs.squashfs.*.enc')):
         raise SystemExit(f'{ota}: not a main_os/ota_v273 folder')
     image = args.image or f'snowsky-disc-qemu-ci:{revision[:7]}'
@@ -168,17 +171,17 @@ def main():
     la = sub.add_parser('launch')
     la.add_argument('path')
     la.add_argument('--audio', choices=['self', 'managed'], default='self')
-    # n by default: with y, V2.73's supervisor first sets the charger (ioctl 0x20004928 on
-    # /dev/sgm41513), which the emulator does not model (ENOSYS), and exits 1 before the app.
-    la.add_argument('--power-manage', choices=['y', 'n'], default='n')
-    # n by default: with y, the supervisor's Power listener reads event0 non-blocking and takes
-    # the emulator's 0 (end of a plain file; evdev says EAGAIN) for a failure, then ends the app.
-    la.add_argument('--long-press-exit', choices=['y', 'n'], default='n')
+    # y, as our app.json files say. The emulator answers the supervisor's charger requests and
+    # its non-blocking Power listener from 18a3473 on (before, both made it exit 1).
+    la.add_argument('--power-manage', choices=['y', 'n'], default='y')
+    la.add_argument('--long-press-exit', choices=['y', 'n'], default='y')
     k = sub.add_parser('key')
     k.add_argument('name', choices=['play', 'volume_up', 'volume_down', 'power'])
     k.add_argument('gesture', choices=['single', 'double'])
     tm = sub.add_parser('term')
     tm.add_argument('program', help='The app\'s executable name, e.g. doom')
+    ph = sub.add_parser('power-hold')
+    ph.add_argument('program', help='The app\'s executable name, e.g. doom')
     t = sub.add_parser('tap')
     t.add_argument('x', type=int)
     t.add_argument('y', type=int)
@@ -229,6 +232,22 @@ Buttons('{GUEST}', None).pulse(CODES['{'play_pause' if args.name == 'play' else 
         if not re.fullmatch(r'[A-Za-z0-9._-]{1,15}', args.program):
             raise SystemExit('An executable name (at most 15 characters, as the kernel keeps it)')
         inside(state, 'pkill', '-TERM', '-x', args.program)
+    elif args.action == 'power-hold':
+        # 0x108 is the supervisor's exit while an app runs (needs --long-press-exit y); to
+        # stock's UI it is a power-off. So only while the app runs and stock's UI does not.
+        # One value-1 event and no release: stock's UI starts afterwards at the device's end.
+        if not re.fullmatch(r'[A-Za-z0-9._-]{1,15}', args.program):
+            raise SystemExit('An executable name (at most 15 characters, as the kernel keeps it)')
+        running = inside(state, 'sh', '-c', f'pgrep -x {args.program} >/dev/null && ! pgrep -x mq_ui >/dev/null',
+                         check=False)
+        if running.returncode != 0:
+            raise SystemExit(f'Refused: {args.program} is not running, or stock\'s UI is (0x108 would power it off)')
+        inside(state, 'python3', '-c', '''
+import struct, sys
+ev = lambda t, c, v: struct.pack('<iiHHi', 0, 0, t, c, v)
+with open(sys.argv[1], 'ab') as f:
+    f.write(ev(1, 0x108, 1) + ev(0, 0, 0))
+''', f'{GUEST}/dev/input/event0')
     elif args.action in ('tap', 'drag'):
         if args.action == 'tap':
             points = [(args.x, args.y)]
