@@ -5,10 +5,10 @@ Doom for the FiiO SNOWSKY DISC: a port of the GPL Doom engine
 firmware **V2.73**. No flashing, no boot layer: the app is a folder on the microSD card, installed
 from the player's own file browser, and stock comes back when it ends.
 
-**Status (2026-12-19): Freedoom plays on the player, with sound effects.** Stock's own launcher
-starts it from the card: upright picture, keys and touch ([controls](docs/controls.md)), 35 fps,
-and menu Quit returns to stock. OPL music and the app's icon are written and wait for the
-player ([plan](docs/plan.md)).
+**Status (2026-12-19): Doom, Doom II and Freedoom play on the player, with sound effects and
+OPL music.** Each game is its own app with our icon. Stock's own launcher starts it from the
+card: upright picture, keys and touch ([controls](docs/controls.md)), 35 fps, and menu Quit
+returns to stock ([plan](docs/plan.md)). The commercial WADs are the user's own.
 
 | E1M1 in the emulator | the menu |
 |---|---|
