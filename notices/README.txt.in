@@ -1,0 +1,32 @@
+snowsky-disc-doom @VERSION@
+Doom for the FiiO SNOWSKY DISC, as a third-party app of its stock firmware (tested on V2.73).
+https://github.com/eudj1n/snowsky-disc-doom
+
+INSTALL
+Copy this folder into the Apps folder of the player's microSD card (make Apps if there is
+none). On the player open Browse files, go into the folder, choose app.json and Install.
+The game then has its own icon on the home screen. Hold Power, or choose Quit in the game's
+menu, to go back to the player.
+
+CONTROLS
+Keys: Play uses, selects and confirms; Play twice is the next weapon; hold Play to fire.
+Vol+ and Vol- walk forward and back (up and down in menus); hold them to strafe. Power opens
+the menu. Touch: drag on the picture to walk and turn, tap it to use; touch below it to fire
+(hold for continuous fire); tap above it for the map.
+
+doom.args holds the game's arguments: -sfxgain 0..100 and -musicgain 0..400 set the loudness,
+-file adds a mod.
+
+SOURCE AND LICENCES
+The program "doom" is free software under the GNU General Public License, version 2
+(COPYING.txt), and comes with no warranty. This build's source code:
+https://github.com/eudj1n/snowsky-disc-doom/tree/@COMMIT@
+It is built from:
+- doomgeneric (GPL-2.0), the Doom engine of id Software's GPL source release;
+- Chocolate Doom 3.1.1's OPL music player and Nuked OPL3 (GPL-2.0-or-later);
+- musl libc 1.2.2, linked in statically (MIT: MUSL-COPYRIGHT.txt).
+The game data (the .wad file) is not part of the program. Freedoom is free under its own
+licence (FREEDOOM-COPYING.txt, when present). Any other WAD is its owner's own copy.
+
+DOOM is a trademark of id Software. This project is not affiliated with or endorsed by
+id Software, Bethesda, ZeniMax, Microsoft, the Freedoom project or FiiO.

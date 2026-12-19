@@ -6,17 +6,19 @@ each choice, [docs/feasibility.md](docs/feasibility.md).
 
 ## Goal
 
-A Doom MVP on the FiiO SNOWSKY DISC as a third-party app of stock firmware V2.73: Freedoom's
-E1M1 playable, picture upright, moving by touch, firing and using by keys, the menu, and a
-clean return to stock. No sound in the MVP. The engine is doomgeneric (GPL-2.0), vendored.
+Doom on the FiiO SNOWSKY DISC as a third-party app of stock firmware V2.73: one app per game
+(Freedoom ready, the user's own Doom WADs packed by the page's builder), keys and touch, sound
+effects and OPL music, and a clean return to stock. The engine is doomgeneric (GPL-2.0),
+vendored. The public side (releases, the page, the builder) is in [docs/release.md](docs/release.md).
 
 ## Working with the owner
 
 - Talk to the owner in Russian. Code, comments, commit messages and documents are in English.
 - The owner does every physical step. Putting files on the owner's card or player, or asking
   them to run something there, needs their explicit go-ahead each time.
-- No GitHub repository exists yet: creating one, pushing or changing visibility only on the
-  owner's request. Commit on `main` locally unless asked otherwise.
+- The repository is `eudj1n/snowsky-disc-doom` (public). Pushing, tagging, publishing a release
+  and changing repository settings only on the owner's request, each time. Commit on `main`.
+- No names of the owner's private projects in tracked files or commit messages.
 
 ## Rules
 
@@ -27,8 +29,14 @@ clean return to stock. No sound in the MVP. The engine is doomgeneric (GPL-2.0),
   linuxct SDK have **no licence**: read them for facts, never copy their code. Never download
   from linuxct's firmware mirror.
 - **Game data.** Freedoom only comes from `scripts/fetch-freedoom.sh`. WADs are never
-  committed; commercial WADs (`doom1.wad`, `doom.wad`, `doom2.wad`) are the user's own and are
-  never shipped. The icon must be our own artwork: no id Software, Bethesda or FiiO logos.
+  committed; commercial WADs (`doom1.wad`, `doom.wad`, `doom2.wad`, …) are the user's own and
+  are never shipped: not in a release, and not on the page. The icon must be our own artwork:
+  no id Software, Bethesda or FiiO logos.
+- **Distribution.** Every game folder carries `README.txt` (the source link of its commit), the
+  GPL and musl's licence; Freedoom's folders also its licence and credits. The page loads
+  nothing from other sites and uploads nothing (its CSP says so); keep it that way.
+  `site/discpack.js` must produce exactly what `make card` does: change both together and run
+  `site/test/`. Add a WAD to `TESTED` only with a recorded run.
 - **Firmware.** Never commit firmware or anything derived from it: rootfs files, stock binaries,
   disassembly dumps, screenshots of FiiO's UI. Never write a firmware download URL into a file
   or a log. The OTA folder (`main_os/ota_v273`) is the owner's local input.
@@ -50,7 +58,8 @@ clean return to stock. No sound in the MVP. The engine is doomgeneric (GPL-2.0),
 scripts/toolchain.sh make [engine|fbtest|doom]   # build/mips/
 scripts/toolchain.sh make check                  # static, soft float, no FPU instructions
 (cd ../snowsky-disc-qemu && python3 -m emulator.runtime.abi check ../disc-doom/build/mips/doom)
-make card                                        # dist/card/
+make card                                        # dist/card/ (card-checks: the check apps)
+node --test site/test/pack.test.mjs              # the page's builder against dist/card/
 ```
 
 - **ABI:** static, soft float, o32 little-endian, built with musl. The result is legacy-NaN
@@ -61,6 +70,8 @@ make card                                        # dist/card/
 
 Choose checks by impact:
 - **Documentation changes:** no build.
+- **The page or the builder:** `make card`, `node --test site/test/pack.test.mjs`, then the
+  page in a browser ([release](docs/release.md#checks)).
 - **Code changes:** `make check`, then the focused emulator run.
 - **Before the player:** the whole emulator sequence in [docs/plan.md](docs/plan.md).
 

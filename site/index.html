@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>snowsky-disc-doom: Doom on the FiiO SNOWSKY DISC</title>
+<meta name="description" content="The Doom engine as a third-party app for the FiiO SNOWSKY DISC: 35 frames a second, sound effects and OPL music, touch and button controls. Freedoom included; build a package from your own WAD in the browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" type="image/png" href="images/icon.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="builder.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#"><img src="images/icon.png" alt="" width="36" height="36"><span>snowsky-disc-doom</span></a>
+    <nav>
+      <a href="#install">Install</a>
+      <a href="#builder">Your WAD</a>
+      <a href="#controls">Controls</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/eudj1n/snowsky-disc-doom">Source</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="kicker">Unofficial · free software · GPL-2.0</p>
+      <h1>Doom on the FiiO SNOWSKY&nbsp;DISC</h1>
+      <p class="lead">The Doom engine as a third-party app of the player's own firmware: the full
+        35 frames a second on its round 360×360 screen, sound effects and FM music, and controls
+        made for three buttons and a touch screen.</p>
+      <div class="actions">
+        <a class="button primary" href="https://github.com/eudj1n/snowsky-disc-doom/releases/latest/download/snowsky-disc-doom-freedoom.zip">Download with Freedoom</a>
+        <a class="button" href="#builder">Use your own Doom WAD</a>
+      </div>
+      <p class="small">Needs firmware <strong>V2.73</strong> or later, the first with third-party
+        apps. <a href="#install">How to install</a> · <a href="https://github.com/eudj1n/snowsky-disc-doom/releases">all releases</a></p>
+    </div>
+    <div class="screens" aria-label="Screenshots">
+      <figure class="disc"><img src="images/doom-e1m1.png" alt="Freedoom's first level on the DISC's round screen" width="360" height="360"></figure>
+      <figure class="disc small-disc"><img src="images/doom-menu.png" alt="Freedoom's main menu" width="360" height="360"></figure>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="features">
+  <div class="features">
+    <div><h3>Full speed</h3><p>Doom's 35 tics a second, each drawn once. On the player the
+      game with music uses less than half of one CPU core.</p></div>
+    <div><h3>Sound and music</h3><p>Effects through an integer mixer at 48 kHz, music from an
+      emulated OPL3 FM chip, as on a 1990s sound card. No other app needed.</p></div>
+    <div><h3>Made for the DISC</h3><p>Drag on the picture to move, touch below it to fire, Play
+      to use. Doom's menu saves and loads; each game keeps its own saves.</p></div>
+    <div><h3>Your own games</h3><p>Freedoom comes ready. Doom, Doom II and the Final Doom WADs
+      you own become a package right in this page, with your own icon if you like.</p></div>
+  </div>
+</section>
+
+<section class="wrap" id="install">
+  <h2>Install</h2>
+  <ol class="steps">
+    <li><strong>Update the player</strong> to firmware V2.73 or later.</li>
+    <li><strong>Get a package:</strong> <a href="https://github.com/eudj1n/snowsky-disc-doom/releases/latest/download/snowsky-disc-doom-freedoom.zip">Freedoom</a>
+      (Phase 1 and Phase 2, free games), or <a href="#builder">build one</a> from your own WAD.</li>
+    <li><strong>Unzip it</strong> and copy each game's folder into the <code>Apps</code> folder of
+      the player's microSD card (make <code>Apps</code> if there is none). Eject the card.</li>
+    <li><strong>On the player</strong>, open <em>Browse files</em>, go into the game's folder,
+      choose <code>app.json</code>, then <em>Install</em>. The game appears among the
+      player's apps with its icon.</li>
+    <li><strong>To leave</strong> the game, hold Power, or choose <em>Quit Game</em> in its menu.
+      The player's own screen comes back.</li>
+  </ol>
+  <p class="note">A new version only replaces the <code>doom</code> program in each folder: no
+    new install is needed unless its <code>app.json</code> changed.</p>
+</section>
+
+<section class="builder-band" id="builder">
+  <div class="wrap">
+    <h2>Build a package from your own WAD</h2>
+    <p class="lead-small">Doom's game data is not free, so it is not here. If you own Doom,
+      Doom II or Final Doom (from a store, or the original discs), choose its WAD file and this
+      page packs it with the program into a ZIP for your card. <strong>The file never leaves your
+      computer:</strong> the page does everything in the browser and uploads nothing.</p>
+
+    <form class="builder" id="builder-form" autocomplete="off">
+      <fieldset>
+        <legend><span class="num">1</span> The game</legend>
+        <label class="file">
+          <input type="file" id="wad" accept=".wad,.WAD">
+          <span>Choose a WAD file…</span>
+        </label>
+        <p class="hint">Usually <code>DOOM.WAD</code>, <code>DOOM2.WAD</code>, <code>PLUTONIA.WAD</code>
+          or <code>TNT.WAD</code>, in the game's folder. Mods (PWADs) are not supported yet.</p>
+        <div id="wad-info" class="info" hidden></div>
+        <div class="row" id="game-row" hidden>
+          <label>Game <select id="game"></select></label>
+        </div>
+      </fieldset>
+
+      <fieldset id="details" disabled>
+        <legend><span class="num">2</span> Name and icon</legend>
+        <div class="row">
+          <label>Name on the player <input type="text" id="name" maxlength="32" required></label>
+          <label>Folder on the card <input type="text" id="folder" maxlength="48" pattern="[a-z0-9._\-]+" required></label>
+        </div>
+        <div class="icon-row">
+          <div class="icon-preview"><img id="icon-preview" src="images/icon.png" alt="The app's icon" width="90" height="90"></div>
+          <div>
+            <label class="file small-file">
+              <input type="file" id="icon" accept="image/*">
+              <span>Choose your own icon…</span>
+            </label>
+            <div class="radios" id="icon-fit" hidden>
+              <label><input type="radio" name="fit" value="cover" checked> Fill the square (crop)</label>
+              <label><input type="radio" name="fit" value="contain"> Fit the whole picture</label>
+              <button type="button" class="link" id="icon-reset">Use ours again</button>
+            </div>
+            <p class="hint">Any picture: it becomes a 180×180 PNG, as the player wants. Without one
+              the package gets our icon.</p>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset id="make" disabled>
+        <legend><span class="num">3</span> The package</legend>
+        <button type="submit" class="button primary" id="build">Build the ZIP</button>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <p class="hint">Unzip it and copy the folder into <code>Apps</code> on the card, then
+          install it as above. The package holds the program (<span id="pack-version">…</span>),
+          your WAD, the icon and the licences.</p>
+      </fieldset>
+    </form>
+  </div>
+</section>
+
+<section class="wrap" id="controls">
+  <h2>Controls</h2>
+  <div class="controls-grid">
+    <div>
+      <h3>Buttons</h3>
+      <table>
+        <thead><tr><th>Button</th><th>Press</th><th>Twice</th><th>Hold</th></tr></thead>
+        <tbody>
+          <tr><th>Play</th><td>use, open; select in menus</td><td>next weapon</td><td>fire</td></tr>
+          <tr><th>Vol +</th><td>step forward; menu up</td><td>—</td><td>strafe right</td></tr>
+          <tr><th>Vol −</th><td>step back; menu down</td><td>—</td><td>strafe left</td></tr>
+          <tr><th>Power</th><td>the menu; back</td><td>—</td><td>quit to the player</td></tr>
+        </tbody>
+      </table>
+      <p class="small">Saving: Power → <em>Save Game</em>, then Play three times. Loading:
+        <em>Load Game</em>, then Play twice.</p>
+    </div>
+    <div class="touch">
+      <h3>Touch</h3>
+      <svg viewBox="0 0 360 360" role="img" aria-labelledby="touch-title">
+        <title id="touch-title">The touch zones of the round screen</title>
+        <defs><clipPath id="round"><circle cx="180" cy="180" r="180"/></clipPath></defs>
+        <g clip-path="url(#round)">
+          <rect x="0" y="0" width="360" height="80" class="zone-map"/>
+          <rect x="0" y="80" width="360" height="200" class="zone-move"/>
+          <rect x="0" y="280" width="360" height="80" class="zone-fire"/>
+          <rect x="20" y="80" width="320" height="200" class="picture"/>
+        </g>
+        <circle cx="180" cy="180" r="179" class="rim"/>
+        <text x="180" y="52" class="zone-text">tap: map</text>
+        <text x="180" y="166" class="zone-text big">drag: walk and turn</text>
+        <text x="180" y="194" class="zone-text">tap: use · open</text>
+        <text x="180" y="318" class="zone-text big">touch: fire</text>
+        <text x="180" y="338" class="zone-text">hold for more</text>
+      </svg>
+      <p class="small">A drag is a joystick that starts where your finger lands: up and down
+        walk, left and right turn. The screen takes one finger at a time, so to turn while firing,
+        hold Play and drag.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="status-section">
+  <h2>What works</h2>
+  <div class="two">
+    <div>
+      <h3>Played on a player</h3>
+      <ul class="checks">
+        <li>Freedoom: Phase 1 0.13.0</li>
+        <li>The Ultimate Doom 1.9 and Doom II 1.9, with music</li>
+        <li>35 frames a second with music; no sound gaps</li>
+        <li>The app's icon on the player's screen; quitting back to the player</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Not yet tried</h3>
+      <ul class="open">
+        <li>Freedoom: Phase 2 (played in the emulator only)</li>
+        <li>Final Doom (Plutonia, TNT), the shareware Doom</li>
+        <li>The 2024 re-release's WADs and other versions</li>
+        <li>Mods (PWADs)</li>
+        <li>Firmware other than V2.73</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small">The builder says when a WAD you choose is one of those played. Others may
+    well work: the engine comes from Chocolate Doom, which plays the original releases of each
+    game.</p>
+</section>
+
+<section class="wrap" id="faq">
+  <h2>Questions</h2>
+  <details>
+    <summary>Why is Doom itself not included?</summary>
+    <p>Doom, Doom II and Final Doom are commercial games: their WADs belong to their
+      publisher, and only someone who bought them may use them. Freedoom is a free game made
+      for the same engine, with its own levels, art and music, and it may be shared, so the
+      ready package has it.</p>
+  </details>
+  <details>
+    <summary>How loud is it, and how do I change it?</summary>
+    <p>The volume buttons are game controls, so the game sets its own loudness, moderate by
+      default. Doom's <em>Options → Sound volume</em> works. For more, edit the game folder's
+      <code>doom.args</code> on the card: <code>-sfxgain 0…100</code> (effects, default 50),
+      <code>-musicgain 0…400</code> (music, default 100) and <code>-dacatt 0…255</code> (the
+      output's attenuation in half-decibel steps, default 72; lower is louder, so step down
+      slowly with sensitive earphones).</p>
+  </details>
+  <details>
+    <summary>Does it drain the battery?</summary>
+    <p>More than music does: the game runs at full speed, and its sound mixer, mostly the FM
+      music emulation, takes about 30% of one CPU core. It has not been measured in hours yet.</p>
+  </details>
+  <details>
+    <summary>Where are the saves and the log?</summary>
+    <p>In the game's folder on the card: <code>.savegame/</code> and <code>doom.log</code>. A
+      save's name is "Y" (Play also types that letter); saving again into the same slot adds
+      another.</p>
+  </details>
+  <details>
+    <summary>Is it safe for the player?</summary>
+    <p>It is an ordinary app of the stock firmware: installed from the card, run by the
+      firmware's own app launcher, and nothing is flashed. It is unofficial, experimental
+      software with no warranty; if a game misbehaves, hold Power to leave it.</p>
+  </details>
+  <details>
+    <summary>Can I try it without a player?</summary>
+    <p>The project is developed with <a href="https://github.com/eudj1n/snowsky-disc-qemu">snowsky-disc-qemu</a>,
+      which runs the player's stock firmware in an emulator; the repository's
+      <a href="https://github.com/eudj1n/snowsky-disc-doom/blob/main/docs/emulator.md">emulator notes</a>
+      show how. You need the firmware file from FiiO.</p>
+  </details>
+</section>
+
+<section class="wrap" id="licences">
+  <h2>Source and licences</h2>
+  <p>The program is free software under the <a href="https://github.com/eudj1n/snowsky-disc-doom/blob/main/LICENSE">GNU
+    General Public License, version 2</a>, with no warranty. Its
+    <a href="https://github.com/eudj1n/snowsky-disc-doom">source</a> includes everything it is
+    built from:</p>
+  <ul>
+    <li><a href="https://github.com/ozkl/doomgeneric">doomgeneric</a> (GPL-2.0), a portable Doom
+      engine derived from Chocolate Doom and id Software's source release;</li>
+    <li><a href="https://www.chocolate-doom.org/">Chocolate Doom</a> 3.1.1's OPL music player and
+      Nuked OPL3 (GPL-2.0-or-later);</li>
+    <li><a href="https://musl.libc.org/">musl</a> libc 1.2.2 (MIT), linked in.</li>
+  </ul>
+  <p><a href="https://freedoom.github.io/">Freedoom</a> is © the Freedoom project's contributors,
+    under its own BSD-style licence, which comes with it in each package.</p>
+  <p class="small legal">DOOM is a trademark of id Software. FiiO and SNOWSKY are trademarks of
+    their owner. This project is not affiliated with or endorsed by id Software, Bethesda,
+    ZeniMax, Microsoft, the Freedoom project or FiiO. The icon is the project's own artwork.</p>
+</section>
+</main>
+
+<footer class="wrap foot">
+  <p>snowsky-disc-doom · <a href="https://github.com/eudj1n/snowsky-disc-doom">GitHub</a> ·
+    <a href="https://github.com/eudj1n/snowsky-disc-doom/issues">Report a problem</a></p>
+</footer>
+</body>
+</html>

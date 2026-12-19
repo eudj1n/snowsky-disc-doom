@@ -82,7 +82,7 @@ with `scripts/wavstat.py work/smoke/doom.wav`.
 
 ## On the player (the owner)
 
-`make card` gives two folders with the same program in different audio modes:
+`make card-checks` adds two folders with the same program in different audio modes:
 - **`apps/tonetest/`: `managed`.** The supervisor sets the route and the DAC, and the app only
   writes the PCM. Try this one first.
 - **`apps/tonetest-self/`: `self`.** The app sets the route and prepares the DACs itself.

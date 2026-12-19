@@ -22,6 +22,7 @@ third-party apps. `scripts/guest.py` gives a disposable guest of that kind:
 ## A session
 
 ```sh
+make card card-checks                             # the games and the check apps, as the card
 python3 scripts/guest.py up --reference /some/dir --ota <…/main_os/ota_v273>   # extract + set up
 python3 scripts/guest.py power on                 # stock boots to the home screen (~30 s)
 python3 scripts/guest.py launch apps/fbtest/fbtest
@@ -34,7 +35,7 @@ python3 scripts/guest.py drag 180 200 180 130 --hold 1.5   # a drag, then held a
 python3 scripts/guest.py read apps/fbtest/fbtest.log
 python3 scripts/guest.py log                      # stock's process_failed.txt: exits, restarts
 python3 scripts/guest.py view                     # live viewer at http://localhost:18080
-python3 scripts/guest.py power off && make card && python3 scripts/guest.py card   # new card
+python3 scripts/guest.py power off && make card card-checks && python3 scripts/guest.py card   # new card
 python3 scripts/guest.py down
 ```
 

@@ -1,6 +1,7 @@
 # The app folders
 
-`make card` copies each folder here to `dist/card/apps/<folder>/` and drops this README. On the
+`make card` copies each game's folder here to `dist/card/apps/<folder>/`, with the program, our
+icon, the WAD and the notices (README.txt, the GPL, musl's and Freedoom's licences). On the
 player a folder is `/tmp/sdcard/apps/<folder>/`; Browse files → its `app.json` → Install puts it
 on the home screen.
 
@@ -10,7 +11,8 @@ on the home screen.
 
 | Folder | Name | WAD |
 |---|---|---|
-| `freedoom` | Freedoom | `freedoom1.wad` (`scripts/fetch-freedoom.sh`), with its licence notice |
+| `freedoom` | Freedoom | `freedoom1.wad` (`scripts/fetch-freedoom.sh`), with its licence and credits |
+| `freedoom2` | Freedoom 2 | `freedoom2.wad` (the same) |
 | `doom1` | Doom (shareware) | `doom1.wad` |
 | `doom` | Doom | `doom.wad` (Doom, or The Ultimate Doom) |
 | `doom2` | Doom II | `doom2.wad` |
@@ -27,4 +29,5 @@ shipped.
   `-dacatt` set the loudness ([sound](../docs/audio.md)).
 - The engine writes `.savegame/` and `doom.log` in the folder.
 
-`fbtest`, `tonetest` and `tonetest-self` are the check apps.
+`fbtest`, `tonetest` and `tonetest-self` are the check apps: `make card-checks` adds them to
+`dist/card/`. They are not released.

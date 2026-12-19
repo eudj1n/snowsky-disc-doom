@@ -12,6 +12,7 @@ curl -fsSL "$URL" -o "$TMP/freedoom.zip"
 echo "$SHA256  $TMP/freedoom.zip" | shasum -a 256 -c - >/dev/null
 mkdir -p "$ROOT/wad"
 unzip -q -j -o "$TMP/freedoom.zip" "freedoom-$VERSION/freedoom1.wad" "freedoom-$VERSION/freedoom2.wad" \
-  "freedoom-$VERSION/COPYING.txt" -d "$ROOT/wad"
-mv "$ROOT/wad/COPYING.txt" "$ROOT/wad/FREEDOOM-COPYING.txt"
+  "freedoom-$VERSION/COPYING.txt" "freedoom-$VERSION/CREDITS.txt" "freedoom-$VERSION/CREDITS-MUSIC.txt" \
+  -d "$ROOT/wad"
+for f in COPYING CREDITS CREDITS-MUSIC; do mv "$ROOT/wad/$f.txt" "$ROOT/wad/FREEDOOM-$f.txt"; done
 ls -l "$ROOT/wad"

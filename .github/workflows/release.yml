@@ -1,0 +1,57 @@
+name: Release draft
+# A tag v<major>.<minor>.<patch> builds the release files from the pinned toolchain and leaves a
+# draft release; the owner publishes it, which deploys the page (pages.yml).
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: The player's toolchain
+        run: docker build --platform linux/amd64 -t disc-doom-toolchain toolchain
+      - name: The programs and their ABI checks
+        run: |
+          scripts/toolchain.sh make
+          scripts/toolchain.sh make check
+      - name: Freedoom
+        run: scripts/fetch-freedoom.sh
+      - name: The release files
+        run: |
+          make card
+          node --test site/test/pack.test.mjs
+          node scripts/site.mjs release dist/release
+          node scripts/site.mjs site dist/release dist/site
+          head -1 dist/card/apps/freedoom/README.txt | grep -qx "snowsky-disc-doom $GITHUB_REF_NAME"
+      - name: The draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<NOTES
+          Doom for the FiiO SNOWSKY DISC (firmware V2.73 or later), as a third-party app.
+
+          - **snowsky-disc-doom-freedoom.zip**: Freedoom Phase 1 and Phase 2, ready for the card.
+          - **snowsky-disc-doom-program.zip**: the program and its notices; to update a game
+            installed earlier, copy \`doom\` over the one in its folder.
+          - Your own Doom WAD: build a package at https://eudj1n.github.io/snowsky-disc-doom/#builder
+
+          Install: copy each game's folder into \`Apps\` on the card, then Browse files, the
+          folder, \`app.json\`, Install. The source of this build is this tag.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/release/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md

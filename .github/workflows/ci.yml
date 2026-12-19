@@ -1,0 +1,35 @@
+name: CI
+# Every push to main and every pull request: the player's build and its ABI checks, the card
+# with Freedoom, the package builder against it, the release files and the page.
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: The player's toolchain
+        run: docker build --platform linux/amd64 -t disc-doom-toolchain toolchain
+      - name: The programs and their ABI checks
+        run: |
+          scripts/toolchain.sh make
+          scripts/toolchain.sh make check
+      - name: Freedoom
+        run: scripts/fetch-freedoom.sh
+      - name: The card, the builder against it, the release files and the page
+        run: |
+          make card
+          node --test site/test/pack.test.mjs
+          ALLOW_DIRTY=1 node scripts/site.mjs release dist/release
+          node scripts/site.mjs site dist/release dist/site

@@ -2,9 +2,10 @@
 #   scripts/toolchain.sh make            fbtest, tonetest and doom (doom adds the platform code in src/)
 #   scripts/toolchain.sh make engine     compile the engine alone (a toolchain check)
 #   scripts/toolchain.sh make check      the ABI checks of every built program
-#   make card                            on the host: assemble dist/card/ from the builds and app/
+#   make card                            on the host: assemble dist/card/, one app per game in wad/
+#   make card-checks                     on the host: add the check apps (fbtest, tonetest) to it
 ifndef CROSS
-ifeq ($(filter card clean,$(MAKECMDGOALS)),)
+ifeq ($(filter card card-checks clean,$(MAKECMDGOALS)),)
 $(error Run through the toolchain image: scripts/toolchain.sh make $(MAKECMDGOALS))
 endif
 endif
@@ -46,7 +47,7 @@ ifdef CROSS
 $(shell mkdir -p $(OUT); echo '$(CC) $(CFLAGS) $(DOOM)' | cmp -s - $(FLAGS) || echo '$(CC) $(CFLAGS) $(DOOM)' > $(FLAGS))
 endif
 
-.PHONY: all engine doom fbtest tonetest check card clean
+.PHONY: all engine doom fbtest tonetest check card card-checks clean
 all: fbtest tonetest doom
 engine: $(ENGINE_OBJ)
 doom: $(OUT)/doom
@@ -89,20 +90,34 @@ check:
 # The card's content, as it goes to the microSD root: apps/<name>/ with app.json beside the
 # program. WADs come from wad/ (scripts/fetch-freedoom.sh, or your own copy); none is committed.
 # One app per game, <folder>:<WAD>, each only when its WAD is in wad/ (app/README.md).
-GAMES := freedoom:freedoom1.wad doom1:doom1.wad doom:doom.wad doom2:doom2.wad \
-  plutonia:plutonia.wad tnt:tnt.wad
+GAMES := freedoom:freedoom1.wad freedoom2:freedoom2.wad doom1:doom1.wad doom:doom.wad \
+  doom2:doom2.wad plutonia:plutonia.wad tnt:tnt.wad
+# Every game folder also gets README.txt (this build's version and source commit), the GPL as
+# COPYING.txt and musl's notice; the Freedoom folders get Freedoom's licence and credits.
+VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo unknown)
+COMMIT  := $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
+NOTICES := dist/notices
+FREEDOOM_NOTICES := FREEDOOM-COPYING.txt FREEDOOM-CREDITS.txt FREEDOOM-CREDITS-MUSIC.txt
 card:
-	rm -rf dist/card
+	rm -rf dist/card $(NOTICES)
+	mkdir -p dist/card/apps $(NOTICES)
+	sed -e 's|@VERSION@|$(VERSION)|' -e 's|@COMMIT@|$(COMMIT)|' notices/README.txt.in > $(NOTICES)/README.txt
+	cp LICENSE $(NOTICES)/COPYING.txt
+	cp notices/musl-COPYRIGHT.txt $(NOTICES)/MUSL-COPYRIGHT.txt
+	for g in $(GAMES); do d=$${g%%:*}; w=$${g#*:}; test -f wad/$$w || continue; \
+	  cp -R app/$$d dist/card/apps/$$d; cp app/icon.png wad/$$w $(NOTICES)/*.txt dist/card/apps/$$d/; \
+	  case $$d in freedoom*) for n in $(FREEDOOM_NOTICES); do cp wad/$$n dist/card/apps/$$d/; done;; esac; \
+	  test ! -f $(OUT)/doom || cp $(OUT)/doom dist/card/apps/$$d/doom; done
+
+# The check apps, added to dist/card/ (after card, when both are named): the pipeline check
+# and the audio check in both audio modes. Not part of a release.
+card-checks: $(filter card,$(MAKECMDGOALS))
 	mkdir -p dist/card/apps
+	rm -rf dist/card/apps/fbtest dist/card/apps/tonetest dist/card/apps/tonetest-self
 	cp -R app/fbtest dist/card/apps/fbtest
 	test ! -f $(OUT)/fbtest || cp $(OUT)/fbtest dist/card/apps/fbtest/fbtest
 	for t in tonetest tonetest-self; do cp -R app/$$t dist/card/apps/$$t; \
 	  test ! -f $(OUT)/tonetest || cp $(OUT)/tonetest dist/card/apps/$$t/tonetest; done
-	for g in $(GAMES); do d=$${g%%:*}; w=$${g#*:}; test -f wad/$$w || continue; \
-	  cp -R app/$$d dist/card/apps/$$d; cp app/icon.png wad/$$w dist/card/apps/$$d/; \
-	  test ! -f $(OUT)/doom || cp $(OUT)/doom dist/card/apps/$$d/doom; done
-	test ! -d dist/card/apps/freedoom || cp wad/FREEDOOM-COPYING.txt dist/card/apps/freedoom/
-	find dist/card -name README.md -delete
 
 clean:
 	rm -rf build dist
