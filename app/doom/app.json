@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "name": "Doom",
+  "executable": "doom",
+  "audio_mode": "self",
+  "power_manage": "y",
+  "long_press_exit": "y"
+}

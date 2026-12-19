@@ -1,0 +1,102 @@
+# AGENTS.md
+
+Instructions for coding agents in this repository. Read this, then [docs/plan.md](docs/plan.md)
+(status and the next step), [docs/emulator.md](docs/emulator.md) and, for the reasoning behind
+each choice, [docs/feasibility.md](docs/feasibility.md).
+
+## Goal
+
+A Doom MVP on the FiiO SNOWSKY DISC as a third-party app of stock firmware V2.73: Freedoom's
+E1M1 playable, picture upright, moving by touch, firing and using by keys, the menu, and a
+clean return to stock. No sound in the MVP. The engine is doomgeneric (GPL-2.0), vendored.
+
+## Working with the owner
+
+- Talk to the owner in Russian. Code, comments, commit messages and documents are in English.
+- The owner does every physical step. Putting files on the owner's card or player, or asking
+  them to run something there, needs their explicit go-ahead each time.
+- No GitHub repository exists yet: creating one, pushing or changing visibility only on the
+  owner's request. Commit on `main` locally unless asked otherwise.
+
+## Rules
+
+- **Licences.** The repository is GPL-2.0; new source files carry a GPL-2.0-or-later header.
+  `third_party/doomgeneric/` is upstream `e257a09` as is: change it only when the platform
+  layer cannot do the job, and list every change in `third_party/doomgeneric/LOCAL-CHANGES.md`.
+  FiiO's example repository (GoldMinerFangFish/snowsky_disc_third_party_application) and the
+  linuxct SDK have **no licence**: read them for facts, never copy their code. Never download
+  from linuxct's firmware mirror.
+- **Game data.** Freedoom only comes from `scripts/fetch-freedoom.sh`. WADs are never
+  committed; commercial WADs (`doom1.wad`, `doom.wad`, `doom2.wad`) are the user's own and are
+  never shipped. The icon must be our own artwork: no id Software, Bethesda or FiiO logos.
+- **Firmware.** Never commit firmware or anything derived from it: rootfs files, stock binaries,
+  disassembly dumps, screenshots of FiiO's UI. Never write a firmware download URL into a file
+  or a log. The OTA folder (`main_os/ota_v273`) is the owner's local input.
+- **Privacy.** No serial numbers, MAC addresses, tokens or account details in files or output.
+- **Emulator.** Use `scripts/guest.py` only: each guest is a disposable Compose project.
+  - Never touch the interactive volume `snowsky-disc-work`.
+  - Never touch other sessions' containers (`docker ps` shows them).
+  - Take down the guests you started (`guest.py down`).
+  - **Never** run `qemu-binfmt --reset` or `multiarch/qemu-user-static --reset`: it breaks
+    Docker on the host.
+  - Each guest's setup re-registers the shared `qemu-mipsel` binfmt entry with its own qemu
+    build. This is expected (snowsky-disc-qemu `emulator/docs/stock-init.md`).
+- **Evidence.** qemu timing and memory are not evidence; the player is. Record what ran, where
+  and when in `docs/plan.md`. Keep firmware facts separate from inferences.
+
+## Build and checks
+
+```sh
+scripts/toolchain.sh make [engine|fbtest|doom]   # build/mips/
+scripts/toolchain.sh make check                  # static, soft float, no FPU instructions
+(cd ../snowsky-disc-qemu && python3 -m emulator.runtime.abi check ../disc-doom/build/mips/doom)
+make card                                        # dist/card/
+```
+
+- **ABI:** static, soft float, o32 little-endian, built with musl. The result is legacy-NaN
+  (flags `0x70001007`), as `disc-menu` and FiiO's own example executable are, and that runs.
+- **Never build hard float.** The player's 4.4 kernel kills it on a taken FPU branch.
+- **musl has a 64-bit `time_t`.** Read input as 16-byte records (`struct event32` in
+  `tools/fbtest/fbtest.c`), not `struct input_event`.
+
+Choose checks by impact:
+- **Documentation changes:** no build.
+- **Code changes:** `make check`, then the focused emulator run.
+- **Before the player:** the whole emulator sequence in [docs/plan.md](docs/plan.md).
+
+## Platform facts the code relies on
+
+Verified unless marked otherwise; sources are in [docs/feasibility.md](docs/feasibility.md).
+
+- **Screen:**
+  - `/dev/fb0` is 360×360, 32 bpp, BGRX (red at bit 16), `yres_virtual` 1080. Use pages 0 and 1.
+  - The panel is mounted upside down: logical (x, y) goes to `fb[(359−y)·360 + (359−x)]`.
+  - Draw into the page that is not shown, then `FBIOPAN_DISPLAY`. Never use `FBIOBLANK`.
+  - On exit, restore the pan offset found at start.
+- **Touch:** `/dev/input/event1` (`cst816t`), single point. Raw coordinates are the
+  framebuffer's, so the user sees (359 − x, 359 − y).
+- **Keys:** `/dev/input/event0` (`x2000_key`). Play `0xfa` / double `0x10d` / hold `0x10c`;
+  Vol+ `0xfb` / `0x10a` / `0x107`; Vol− `0xfc` / `0x10b` / `0x106`. Single and double presses
+  arrive after release; holds arrive in real time. Power hold `0x108` belongs to the supervisor:
+  never act on it, and never `EVIOCGRAB` `event0`.
+- **The supervisor** (`mq_player --app`):
+  - starts the app with **no arguments**, in its own folder (so `@doom.args`);
+  - on Power hold, sends SIGTERM and then, after about 1 s, SIGKILL (inferred from
+    disassembly);
+  - its stderr goes to `/usr/data/fiio/log/process_failed.txt`, so log to a file in the app
+    folder instead.
+- **Input reads:** drain both devices after opening them. Treat `read()` returning 0 like
+  EAGAIN: the emulator's devices are plain files.
+
+## Where things are
+
+- `tools/fbtest/fbtest.c` is the working reference for the framebuffer, input, signals and
+  logging; Doom's `src/doomgeneric_disc.c` follows it.
+- `scripts/guest.py` drives a stock V2.73 guest (`up`, `power`, `card`, `launch`, `key`, `tap`,
+  `shot`, `read`, `log`, `view`, `down`). It needs a clean snowsky-disc-qemu checkout at or
+  after `97a070c` and that revision's image (`snowsky-disc-qemu-ci:<rev7>`).
+- Sibling repositories under `~/IdeaProjects`:
+  - `snowsky-disc-qemu` is the emulator. Its docs: `emulator/docs/{keys,touch,stock-init,limits}.md`,
+    `research/docs/reports/third-party-apps.md` and `firmware/docs/reports/2.73.md`.
+  - `snowsky-disc-boot`: `device/menu/menu.c`, a static framebuffer and evdev program that runs
+    on the player; the toolchain comes from here.

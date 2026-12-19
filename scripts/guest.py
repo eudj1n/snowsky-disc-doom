@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""A disposable stock V2.73 guest of snowsky-disc-qemu for trying apps.
+
+The stock-init boot runs FiiO's own fiio_init.sh, the only boot mode that launches
+third-party apps. Each guest is its own Compose project, container and work volume, with
+no ports but the viewer's: the interactive emulator (volume snowsky-disc-work) is never
+touched. The card is dist/card/ (make card) as the guest's microSD.
+
+  guest.py up --reference QEMU --ota OTA     a clean snowsky-disc-qemu checkout (>= 97a070c)
+                                             and the firmware's main_os/ota_v273 folder
+  guest.py power on|off|reboot|cut|status    the guest's power (on = first boot too)
+  guest.py card                              guest off: dist/card/ becomes the card again
+  guest.py launch apps/fbtest/fbtest         ask stock to run an app, as its UI does
+  guest.py key play single|double            a key: play, volume_up, volume_down
+  guest.py tap X Y                           a touch, as seen on the screen (0..359)
+  guest.py shot NAME                         the live screen -> work/shots/NAME.png
+  guest.py read apps/fbtest/fbtest.log       a file of the card
+  guest.py log                               stock's process_failed.txt (app exits, restarts)
+  guest.py view                              the live viewer, http://localhost:<--view-port>
+  guest.py shell | down
+
+State lives in work/guest.json (one guest at a time per state file; --state for more).
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+FIX = '97a070c76a778a205531c8e65c45fa27d8aa1bcc'  # the emulator's input devices start at their end
+GUEST = '/work/rootfs'
+CARD = '/tmp/sdcard'
+
+
+def compose(state, *args, capture=False, check=True):
+    reference = Path(state['reference'])
+    env = {k: v for k, v in os.environ.items() if k not in ('COMPOSE_PROFILES', 'DEVICE_BOOT_SCRIPT')}
+    env.update(OTA_DIR=state['ota'], FW_VERSION='2.73', EMU_IMAGE=state['image'],
+               EMU_CONTAINER_NAME=state['id'] + '-emu', WORK_VOLUME=state['id'] + '-work', SD_DIR=state['sd'],
+               BOOT_MODE='init', GUEST_TTL='0', SETTINGS_PROFILE='always-on', SETTINGS='POWER_SAVE=0')
+    return subprocess.run(['docker', 'compose', '--project-directory', str(reference), '--env-file', '/dev/null',
+                           '-p', state['id'], '-f', str(reference/'emulator/compose.yaml'),
+                           '-f', str(reference/'ci/compose.yml'), '-f', state['overlay'], *args],
+                          env=env, check=check, text=True, capture_output=capture)
+
+
+def inside(state, *command, capture=False, check=True):
+    return compose(state, 'exec', '-T', 'emulator', *command, capture=capture, check=check)
+
+
+def in_guest(state, script, capture=False, check=True):
+    """A shell command inside the guest (its namespaces and root), as stock's own processes see it."""
+    wrapper = 'cd /repo && . emulator/scripts/lib.sh && guest_run 60 sh -c "$1"'
+    return inside(state, 'bash', '-c', wrapper, 'guest', script, capture=capture, check=check)
+
+
+def card_path(path):
+    if not re.fullmatch(r'[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*', path) or '..' in path.split('/'):
+        raise SystemExit(f'{path}: a path on the card, relative to its root (letters, digits, . _ -)')
+    return f'{CARD}/{path}'
+
+
+def power_state(state):
+    out = inside(state, 'bash', '/repo/emulator/scripts/25_power.sh', 'status', capture=True, check=False).stdout
+    try:
+        return json.loads(out).get('state')
+    except json.JSONDecodeError:
+        return None
+
+
+def sync_card(state):
+    sd = Path(state['sd'])
+    shutil.rmtree(sd, ignore_errors=True)
+    source = ROOT/'dist/card'
+    if source.is_dir():
+        shutil.copytree(source, sd)
+    else:
+        sd.mkdir(parents=True)
+        print('No dist/card/ (make card): the card is empty', file=sys.stderr)
+
+
+def up(args, state_path):
+    if state_path.exists():
+        raise SystemExit(f'A guest is recorded in {state_path}: down it first, or use --state')
+    reference, ota = args.reference.resolve(), args.ota.resolve()
+    git = ['git', '-C', str(reference)]
+    revision = subprocess.check_output(git + ['rev-parse', 'HEAD'], text=True).strip()
+    if subprocess.run(git + ['status', '--porcelain'], capture_output=True, text=True).stdout.strip():
+        raise SystemExit('The emulator checkout has changes: use a clean checkout (a git worktree)')
+    if subprocess.run(git + ['merge-base', '--is-ancestor', FIX, 'HEAD']).returncode:
+        raise SystemExit(f'The emulator checkout is older than {FIX[:7]}: a restarted player would replay old keys')
+    if not list(ota.glob('rootfs.squashfs.*.enc')):
+        raise SystemExit(f'{ota}: not a main_os/ota_v273 folder')
+    image = args.image or f'snowsky-disc-qemu-ci:{revision[:7]}'
+    if subprocess.run(['docker', 'image', 'inspect', image], capture_output=True).returncode:
+        raise SystemExit(f'Build the emulator image first: docker build -t {image} {reference}/emulator/docker')
+    ident = f'{args.name}-{time.time_ns()}'
+    folder = state_path.parent/'guests'/ident
+    folder.mkdir(parents=True)
+    overlay = folder/'compose-overlay.json'
+    overlay.write_text(json.dumps({'services': {'emulator': {
+        'ports': [f'127.0.0.1:{args.view_port}:8080']}}}, indent=2) + '\n')
+    state = dict(id=ident, reference=str(reference), revision=revision, ota=str(ota), image=image,
+                 sd=str(folder/'sdcard'), overlay=str(overlay), viewPort=args.view_port)
+    state_path.write_text(json.dumps(state, indent=2) + '\n')
+    print('Disposable guest:', ident, flush=True)
+    sync_card(state)
+    compose(state, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '60', 'emulator')
+    inside(state, 'bash', '-c', f'[ -e {GUEST}/usr/bin/mq_ui ] || /repo/emulator/scripts/00_extract_rootfs.sh /ota')
+    inside(state, 'bash', '/repo/emulator/scripts/10_setup_env.sh')
+    print('Ready: guest.py power on')
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--state', default=str(ROOT/'work/guest.json'))
+    sub = p.add_subparsers(dest='action', required=True)
+    u = sub.add_parser('up')
+    u.add_argument('--reference', type=Path, required=True)
+    u.add_argument('--ota', type=Path, required=True)
+    u.add_argument('--name', default='disc-doom')
+    u.add_argument('--image', help='Default: snowsky-disc-qemu-ci:<the revision\'s first 7 characters>')
+    u.add_argument('--view-port', type=int, default=18080)
+    w = sub.add_parser('power')
+    w.add_argument('event', choices=['on', 'off', 'reboot', 'cut', 'status'])
+    sub.add_parser('card')
+    la = sub.add_parser('launch')
+    la.add_argument('path')
+    la.add_argument('--audio', choices=['self', 'managed'], default='self')
+    # n by default: with y, V2.73's supervisor first sets the charger (ioctl 0x20004928 on
+    # /dev/sgm41513), which the emulator does not model (ENOSYS), and exits 1 before the app.
+    la.add_argument('--power-manage', choices=['y', 'n'], default='n')
+    # n by default: with y, the supervisor's Power listener reads event0 non-blocking and takes
+    # the emulator's 0 (end of a plain file; evdev says EAGAIN) for a failure, then ends the app.
+    la.add_argument('--long-press-exit', choices=['y', 'n'], default='n')
+    k = sub.add_parser('key')
+    k.add_argument('name', choices=['play', 'volume_up', 'volume_down'])
+    k.add_argument('gesture', choices=['single', 'double'])
+    t = sub.add_parser('tap')
+    t.add_argument('x', type=int)
+    t.add_argument('y', type=int)
+    s = sub.add_parser('shot')
+    s.add_argument('name')
+    r = sub.add_parser('read')
+    r.add_argument('path')
+    for name in ('log', 'view', 'shell', 'down'):
+        sub.add_parser(name)
+    args = p.parse_args()
+
+    state_path = Path(args.state).resolve()
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    if args.action == 'up':
+        return up(args, state_path)
+    if not state_path.exists():
+        raise SystemExit(f'No guest is recorded in {state_path}: guest.py up first')
+    state = json.loads(state_path.read_text())
+
+    if args.action == 'power':
+        inside(state, 'bash', '/repo/emulator/scripts/25_power.sh', args.event)
+    elif args.action == 'card':
+        if power_state(state) not in (None, 'off'):
+            raise SystemExit('Power the guest off first: the card is rebuilt from dist/card/')
+        sync_card(state)
+        inside(state, 'bash', '/repo/emulator/scripts/10_setup_env.sh')
+    elif args.action == 'launch':
+        path = card_path(args.path)
+        request = '\n'.join([path, args.audio, args.power_manage, args.long_press_exit]) + '\n'
+        # Written aside, then moved: stock reads the request as soon as the file is there.
+        in_guest(state, f"mkdir -p /run/fiio-apps && printf '%s' '{request}' > /run/fiio-apps/.launch"
+                        f" && mv /run/fiio-apps/.launch /run/fiio-apps/launch")
+        print(f'Asked stock to launch {path}; guest.py log shows its exit')
+    elif args.action == 'key':
+        code = f"""
+from emulator.runtime.keys import Buttons, CODES
+Buttons('{GUEST}', None).pulse(CODES['{'play_pause' if args.name == 'play' else args.name}']['{args.gesture}'])"""
+        compose(state, 'exec', '-T', '-w', '/repo', 'emulator', 'python3', '-c', code)
+    elif args.action == 'tap':
+        if not (0 <= args.x <= 359 and 0 <= args.y <= 359):
+            raise SystemExit('x and y: 0..359, as seen on the screen')
+        # A short tap (0.3 s; 30_tap.sh holds 1 s, a long press). Raw coordinates are the
+        # framebuffer's: the user sees (359 - x, 359 - y) (snowsky-disc-qemu emulator/docs/touch.md).
+        event = f'{GUEST}/dev/input/event1'
+        inside(state, 'bash', '-c', 'cd /repo && python3 -m emulator.runtime.inject press "$1" "$2" "$3"'
+               ' && sleep 0.3 && python3 -m emulator.runtime.inject release x x "$3"',
+               'tap', str(359 - args.x), str(359 - args.y), event)
+    elif args.action == 'shot':
+        if not re.fullmatch(r'[A-Za-z0-9._-]+', args.name):
+            raise SystemExit('A plain file name')
+        inside(state, 'bash', '/repo/emulator/scripts/capture.sh', args.name, capture=True)
+        live = inside(state, 'sh', '-c', f'od -An -tu1 -N1 {GUEST}/emu/fb-live', capture=True).stdout.strip() or '0'
+        live = live if live in ('0', '1') else '0'
+        out = ROOT/'work/shots'
+        out.mkdir(parents=True, exist_ok=True)
+        compose(state, 'cp', f'emulator:/work/shots/{args.name}-b{live}.png', str(out/f'{args.name}.png'))
+        print(out/f'{args.name}.png', f'(buffer {live})')
+    elif args.action == 'read':
+        sys.stdout.write(in_guest(state, f"cat '{card_path(args.path)}'", capture=True, check=False).stdout)
+    elif args.action == 'log':
+        inside(state, 'sh', '-c', f'tail -20 {GUEST}/usr/data/fiio/log/process_failed.txt 2>/dev/null || true')
+    elif args.action == 'view':
+        inside(state, 'bash', '-c', 'nohup /repo/viewer/scripts/40_stream.sh 8080 >/work/stream.log 2>&1 &')
+        print(f'Live viewer: http://localhost:{state["viewPort"]} (click = tap; keys on the device)')
+    elif args.action == 'shell':
+        compose(state, 'exec', 'emulator', 'bash', check=False)
+    elif args.action == 'down':
+        compose(state, 'down', '--volumes', '--timeout', '5')
+        state_path.unlink()
+        print('Removed the guest stack and its volume; its card folder stays under', Path(state['sd']).parent)
+
+
+if __name__ == '__main__':
+    main()

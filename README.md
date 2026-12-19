@@ -1,0 +1,61 @@
+# disc-doom
+
+Doom for the FiiO SNOWSKY DISC: a port of the GPL Doom engine
+([doomgeneric](https://github.com/ozkl/doomgeneric)) as a **third-party app** of FiiO's stock
+firmware **V2.73**. No flashing, no boot layer: the app is a folder on the microSD card, installed
+from the player's own file browser, and stock comes back when it ends.
+
+**Status (2026-12-19): the MVP is starting.** The toolchain, the engine's build and the app
+pipeline are in place. A test app (`fbtest`) runs in the emulator under stock's own launcher:
+upright picture, keys, touches, its exit and stock's return. Doom's platform code is the next step
+([plan](docs/plan.md)).
+
+| fbtest in the emulator | after Play and two touches |
+|---|---|
+| ![fbtest](docs/images/fbtest.png) | ![fbtest after input](docs/images/fbtest-touch.png) |
+
+## Quick start
+
+```sh
+scripts/fetch-freedoom.sh            # Freedoom 0.13.0 into wad/ (checked SHA-256; never committed)
+scripts/toolchain.sh make fbtest     # the player's toolchain in Docker (built on first use)
+scripts/toolchain.sh make check      # static, soft float, no FPU instructions
+make card                            # dist/card/: apps/fbtest, apps/doom with the WADs
+```
+
+In the emulator (a disposable stock V2.73 guest; [details](docs/emulator.md)):
+
+```sh
+python3 scripts/guest.py up --reference <snowsky-disc-qemu checkout> --ota <main_os/ota_v273>
+python3 scripts/guest.py power on
+python3 scripts/guest.py launch apps/fbtest/fbtest
+python3 scripts/guest.py shot fbtest                  # work/shots/fbtest.png
+python3 scripts/guest.py key play double              # fbtest ends, stock returns
+python3 scripts/guest.py down
+```
+
+On the player: copy `dist/card/apps/<name>/` to `apps/<name>/` on the card (USB storage), then
+Browse files → `apps/<name>/app.json` → Install; the app appears on the home screen. Only with the
+owner's go-ahead ([plan](docs/plan.md#on-the-player)).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/` | Doom's DISC platform code (`DG_*`): framebuffer, input, timing; to be written |
+| `tools/fbtest/` | The pipeline check app, and the reference for the platform code |
+| `third_party/doomgeneric/` | doomgeneric at `e257a09`, as upstream has it |
+| `app/` | The app folders' manifests and arguments (`make card` adds the programs and WADs) |
+| `toolchain/` | The player's static soft-float toolchain (musl, GCC 11.2.1, pinned) |
+| `scripts/` | `toolchain.sh`, `guest.py` (emulator), `fetch-freedoom.sh`, `check-binary.sh` |
+| `docs/` | [plan](docs/plan.md), [emulator](docs/emulator.md), [feasibility](docs/feasibility.md) |
+
+## Licences
+
+- This repository: **GPL-2.0** ([LICENSE](LICENSE)), the engine's licence. New source files are
+  GPL-2.0-or-later, as doomgeneric's are.
+- `toolchain/Dockerfile`: MIT ([toolchain/diskos-tooling.MIT](toolchain/diskos-tooling.MIT)).
+- Freedoom (BSD-3-Clause) is fetched, not committed; its notice goes to the card with the WAD.
+  Commercial WADs are the user's own and are never committed or shipped.
+- DOOM is a trademark of id Software. This is a port of the GPL source release, not affiliated
+  with id Software, Bethesda or FiiO; no logos of theirs are used.

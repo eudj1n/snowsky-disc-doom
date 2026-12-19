@@ -1,0 +1,14 @@
+# Build output and the assembled card
+/build/
+/dist/
+# Disposable guests: their card folders, overlays and state
+/work/
+# Game data: Freedoom is fetched by scripts/fetch-freedoom.sh; commercial WADs are the user's own
+*.wad
+*.WAD
+/wad/
+# Never in this repository: firmware or anything derived from it
+*.enc
+*.squashfs
+*.bin
+.DS_Store

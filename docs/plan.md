@@ -1,0 +1,89 @@
+# The MVP plan
+
+**The MVP:** Freedoom's E1M1 on the player, as a stock V2.73 app. It needs:
+- an upright picture;
+- touch to move and turn, keys to fire, use and open the menu;
+- New Game, Quit and Power hold, each ending back in stock.
+
+Sound, music, saves and an icon come later. The reasoning is in [feasibility.md](feasibility.md);
+the emulator's use and its gaps are in [emulator.md](emulator.md).
+
+## Status
+
+| Date | What | Where | Result |
+|---|---|---|---|
+| 2026-12-19 | Repository, toolchain, doomgeneric `e257a09`, Freedoom 0.13.0 (SHA-256 checked) | host | done |
+| 2026-12-19 | The engine built for the player (`make engine`): 81 objects, soft float | toolchain image | built, no errors (warnings off for upstream) |
+| 2026-12-19 | `fbtest`: static, soft float, 63 KB, flags `0x70001007` | `make check`, the emulator's `abi check` | both pass |
+| 2026-12-19 | `fbtest` launched by stock's own `fiio_init.sh` | stock V2.73 guest, emulator `97a070c` | upright card; Play and two touches seen in the right places; Play double ended it (exit 0); stock's UI and player came back |
+| 2026-12-19 | `power_manage y` and `long_press_exit y` | the same guest | both fail in the emulator, which lacks two pieces ([emulator.md](emulator.md#gaps)); launched with `n` |
+
+**Next: step 1.**
+
+## Steps
+
+Each step ends with a check; record the result in the table above.
+
+1. **The platform code**, `src/doomgeneric_disc.c` (GPL-2.0-or-later), built from fbtest's parts.
+   - `main()` takes `@doom.args` when the supervisor passes nothing.
+   - `DG_Init`: the framebuffer, both input devices, a SIGTERM flag, and `doom.log` in the
+     app folder.
+   - `DG_DrawFrame`: 320×200 at logical (20, 80), with the 180° rotation, then a page flip.
+   - `DG_GetTicksMs`, `DG_SleepMs`: `CLOCK_MONOTONIC`.
+   - `DG_GetKey`: a queue fed by the mapping of
+     [feasibility §6](feasibility.md#6-input-q4). Start with keys only:
+     - Play single: Enter / use;
+     - Play double: fire;
+     - Vol+ and Vol− single: up and down;
+     - Power single: Escape.
+
+   Touch comes in step 4. On SIGTERM: save the configuration, pan back, exit 0.
+
+   *Check:* `scripts/toolchain.sh make doom check` passes, and qemu's `abi check` passes.
+2. **Headless smoke test** under the emulator image's `qemu-mipsel-static`. Use a sysroot with
+   a file for `/dev/fb0` and empty `event0`/`event1`, as snowsky-disc-qemu's
+   `emulator/tests/test_devices.py` sets one up. Run `-timedemo demo1` with `freedoom1.wad`.
+
+   *Check:* the timedemo finishes and the program exits 0, with no `I_Error`. This tests
+   function, not speed.
+3. **The emulator:** `make card`, `guest.py card`, `power on`, then
+   `launch apps/doom/doom`, then `shot`.
+
+   *Check:* Freedoom's title screen is upright and centred, and `doom.log` shows the
+   framebuffer geometry. Then use the keys to start a New Game on E1M1.
+4. **Controls:**
+   - touch as a stick, a quick tap to fire, and the bottom and top bands
+     ([feasibility §6](feasibility.md#6-input-q4));
+   - holds for continuous fire and for strafing;
+   - always-run in `default.cfg`.
+
+   *Check, in the emulator:* walk, turn, open E1M1's first door and fire, each confirmed by
+   a shot and by `doom.log`.
+5. **The ways out:** menu Quit, SIGTERM to the app's process group (from `guest.py shell`),
+   and a crash.
+
+   *Check:* each ends with "Third-party app exited" in `guest.py log`, and stock's UI comes
+   back. After a Quit, `default.cfg` is saved.
+6. **On the player** (the owner): the same card folder, then Install, then launch.
+
+   *Check:* the picture is upright, the keys work, Power hold returns to stock within about
+   3 s, Quit returns to stock, and `doom.log` (read over USB storage) shows no errors.
+7. **Measure on the player:** `-timedemo demo1` (fps), `VmRSS` at exit, and the timing of key
+   gestures. Then tune the mapping.
+
+After the MVP: sound effects at 48 kHz (`self` audio), OPL music, our own icon, save and load
+(Vol+/Vol− double), and Freedoom's other maps.
+
+## On the player
+
+Only with the owner's go-ahead. The owner copies `dist/card/apps/<name>/` to `apps/<name>/` on
+the card over USB storage, installs it from Browse files → `app.json`, and starts it from the
+home screen. There is no flashing, and stock comes back when the app ends.
+
+**Recommended first run: `fbtest`, before Doom.** It is small, and on the real panel and evdev it
+settles three questions:
+- the rotation (is the arrow up?);
+- the keys and touch (see `fbtest.log`);
+- whether `power_manage` and `long_press_exit` work as `y` (Power hold should end it).
+
+The emulator could not check the last one.
