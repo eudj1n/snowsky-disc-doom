@@ -92,8 +92,12 @@ Verified unless marked otherwise; sources are in [docs/feasibility.md](docs/feas
 
 - `tools/fbtest/fbtest.c` is the working reference for the framebuffer, input, signals and
   logging; Doom's `src/doomgeneric_disc.c` follows it.
-- `scripts/guest.py` drives a stock V2.73 guest (`up`, `power`, `card`, `launch`, `key`, `tap`,
-  `shot`, `read`, `log`, `view`, `down`). It needs a clean snowsky-disc-qemu checkout at or
+- doomgeneric compiles out three things under `ORIGCODE`: the `@file` response loader (so
+  `main()` reads `doom.args` itself), loading and saving the configuration (`m_config.c`), and
+  `I_Quit`'s own `exit(0)`. Its exit functions still run, and `D_Endoom` exits 0 among them.
+- `scripts/guest.py` drives a stock V2.73 guest (`up`, `power`, `card`, `launch`, `key`, `term`,
+  `tap`, `shot`, `read`, `log`, `view`, `down`); `scripts/smoke.sh` runs `doom` headless under
+  qemu-user, with no guest. It needs a clean snowsky-disc-qemu checkout at or
   after `97a070c` and that revision's image (`snowsky-disc-qemu-ci:<rev7>`).
 - Sibling repositories under `~/IdeaProjects`:
   - `snowsky-disc-qemu` is the emulator. Its docs: `emulator/docs/{keys,touch,stock-init,limits}.md`,

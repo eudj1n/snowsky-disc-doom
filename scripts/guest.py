@@ -12,7 +12,8 @@ touched. The card is dist/card/ (make card) as the guest's microSD.
   guest.py power on|off|reboot|cut|status    the guest's power (on = first boot too)
   guest.py card                              guest off: dist/card/ becomes the card again
   guest.py launch apps/fbtest/fbtest         ask stock to run an app, as its UI does
-  guest.py key play single|double            a key: play, volume_up, volume_down
+  guest.py key play single|double            a key: play, volume_up, volume_down; power single
+  guest.py term doom                         SIGTERM to the app, as the supervisor's Power hold
   guest.py tap X Y                           a touch, as seen on the screen (0..359)
   guest.py shot NAME                         the live screen -> work/shots/NAME.png
   guest.py read apps/fbtest/fbtest.log       a file of the card
@@ -75,13 +76,19 @@ def power_state(state):
 
 
 def sync_card(state):
+    # Empty the folder but keep it: the container's bind mount holds this very directory, and
+    # a new one at the same path would stay invisible to it.
     sd = Path(state['sd'])
-    shutil.rmtree(sd, ignore_errors=True)
+    sd.mkdir(parents=True, exist_ok=True)
+    for child in sd.iterdir():
+        if child.is_dir() and not child.is_symlink():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
     source = ROOT/'dist/card'
     if source.is_dir():
-        shutil.copytree(source, sd)
+        shutil.copytree(source, sd, dirs_exist_ok=True)
     else:
-        sd.mkdir(parents=True)
         print('No dist/card/ (make card): the card is empty', file=sys.stderr)
 
 
@@ -140,8 +147,10 @@ def main():
     # the emulator's 0 (end of a plain file; evdev says EAGAIN) for a failure, then ends the app.
     la.add_argument('--long-press-exit', choices=['y', 'n'], default='n')
     k = sub.add_parser('key')
-    k.add_argument('name', choices=['play', 'volume_up', 'volume_down'])
+    k.add_argument('name', choices=['play', 'volume_up', 'volume_down', 'power'])
     k.add_argument('gesture', choices=['single', 'double'])
+    tm = sub.add_parser('term')
+    tm.add_argument('program', help='The app\'s executable name, e.g. doom')
     t = sub.add_parser('tap')
     t.add_argument('x', type=int)
     t.add_argument('y', type=int)
@@ -176,10 +185,17 @@ def main():
                         f" && mv /run/fiio-apps/.launch /run/fiio-apps/launch")
         print(f'Asked stock to launch {path}; guest.py log shows its exit')
     elif args.action == 'key':
+        if args.name == 'power' and args.gesture != 'single':
+            raise SystemExit('power: single only (its hold is the supervisor\'s exit; the viewer powers off)')
         code = f"""
 from emulator.runtime.keys import Buttons, CODES
 Buttons('{GUEST}', None).pulse(CODES['{'play_pause' if args.name == 'play' else args.name}']['{args.gesture}'])"""
         compose(state, 'exec', '-T', '-w', '/repo', 'emulator', 'python3', '-c', code)
+    elif args.action == 'term':
+        # What the supervisor does on a Power hold, first step: SIGTERM (then SIGKILL ~1 s later).
+        if not re.fullmatch(r'[A-Za-z0-9._-]{1,15}', args.program):
+            raise SystemExit('An executable name (at most 15 characters, as the kernel keeps it)')
+        inside(state, 'pkill', '-TERM', '-x', args.program)
     elif args.action == 'tap':
         if not (0 <= args.x <= 359 and 0 <= args.y <= 359):
             raise SystemExit('x and y: 0..359, as seen on the screen')

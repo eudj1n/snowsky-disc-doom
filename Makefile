@@ -1,5 +1,5 @@
 # DISC Doom: built inside the player's toolchain image.
-#   scripts/toolchain.sh make            fbtest and doom (doom needs the platform code in src/)
+#   scripts/toolchain.sh make            fbtest and doom (doom adds the platform code in src/)
 #   scripts/toolchain.sh make engine     compile the engine alone (a toolchain check)
 #   scripts/toolchain.sh make check      the ABI checks of every built program
 #   make card                            on the host: assemble dist/card/ from the builds and app/

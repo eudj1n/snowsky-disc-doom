@@ -17,15 +17,27 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 | 2026-12-19 | `fbtest`: static, soft float, 63 KB, flags `0x70001007` | `make check`, the emulator's `abi check` | both pass |
 | 2026-12-19 | `fbtest` launched by stock's own `fiio_init.sh` | stock V2.73 guest, emulator `97a070c` | upright card; Play and two touches seen in the right places; Play double ended it (exit 0); stock's UI and player came back |
 | 2026-12-19 | `power_manage y` and `long_press_exit y` | the same guest | both fail in the emulator, which lacks two pieces ([emulator.md](emulator.md#gaps)); launched with `n` |
+| 2026-12-19 | Step 1: `src/doomgeneric_disc.c`, keys only; `doom` 581 KB, flags `0x70001007` | `make doom check`, `abi check` | both pass, no warnings |
+| 2026-12-19 | Step 2: `scripts/smoke.sh`, `-timedemo demo1`, `freedoom1.wad` | qemu-user, emulator `97a070c` | "timed 7117 gametics in 310 realtics", then Doom's usual `I_Error` exit (255); last frame upright; `TERM_AFTER=20` ends it through `I_Quit` |
+| 2026-12-19 | Step 3: Doom launched by stock | stock V2.73 guest, emulator `97a070c` | `doom.args` read (Phase 1, 16 MB zone); title demo upright and centred; Play ×4 started E1M1; Vol+ walked, Play double fired (ammo 50 → 49) |
+| 2026-12-19 | Step 5: menu Quit, SIGTERM (`guest.py term doom`) | the same guest | both: "disc: exit" in `doom.log`, "Third-party app exited (0)", stock home screen back. A crash is not tried yet |
 
-**Next: step 1.**
+![E1M1 in the emulator](images/doom-e1m1.png) ![The main menu, Quit Game next](images/doom-menu.png)
+
+*Freedoom Phase 1 in the emulator, launched by stock. Freedoom is © the Freedoom contributors
+(BSD-3-Clause, `wad/FREEDOOM-COPYING.txt` after `scripts/fetch-freedoom.sh`).*
+
+**Next: step 4** (touch). doomgeneric compiles out loading and saving the configuration
+(`#if ORIGCODE` in `m_config.c`), so there is no `.default.cfg`: always-run becomes a code
+default, or those two functions are enabled. Savegames are not affected.
 
 ## Steps
 
 Each step ends with a check; record the result in the table above.
 
 1. **The platform code**, `src/doomgeneric_disc.c` (GPL-2.0-or-later), built from fbtest's parts.
-   - `main()` takes `@doom.args` when the supervisor passes nothing.
+   - `main()` puts the words of `doom.args` before its own arguments (doomgeneric's
+     `@file` loader is compiled out).
    - `DG_Init`: the framebuffer, both input devices, a SIGTERM flag, and `doom.log` in the
      app folder.
    - `DG_DrawFrame`: 320×200 at logical (20, 80), with the 180° rotation, then a page flip.
@@ -37,15 +49,16 @@ Each step ends with a check; record the result in the table above.
      - Vol+ and Vol− single: up and down;
      - Power single: Escape.
 
-   Touch comes in step 4. On SIGTERM: save the configuration, pan back, exit 0.
+   Touch comes in step 4. On SIGTERM: `I_Quit()`, whose `D_Endoom` exits 0; an `atexit`
+   handler pans back to stock's page.
 
    *Check:* `scripts/toolchain.sh make doom check` passes, and qemu's `abi check` passes.
 2. **Headless smoke test** under the emulator image's `qemu-mipsel-static`. Use a sysroot with
    a file for `/dev/fb0` and empty `event0`/`event1`, as snowsky-disc-qemu's
    `emulator/tests/test_devices.py` sets one up. Run `-timedemo demo1` with `freedoom1.wad`.
 
-   *Check:* the timedemo finishes and the program exits 0, with no `I_Error`. This tests
-   function, not speed.
+   *Check:* the timedemo finishes with "timed N gametics" (Doom then exits through
+   `I_Error`, status 255). This tests function, not speed.
 3. **The emulator:** `make card`, `guest.py card`, `power on`, then
    `launch apps/doom/doom`, then `shot`.
 
@@ -63,7 +76,7 @@ Each step ends with a check; record the result in the table above.
    and a crash.
 
    *Check:* each ends with "Third-party app exited" in `guest.py log`, and stock's UI comes
-   back. After a Quit, `default.cfg` is saved.
+   back.
 6. **On the player** (the owner): the same card folder, then Install, then launch.
 
    *Check:* the picture is upright, the keys work, Power hold returns to stock within about

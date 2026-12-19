@@ -19,7 +19,9 @@ upright picture, keys, touches, its exit and stock's return. Doom's platform cod
 ```sh
 scripts/fetch-freedoom.sh            # Freedoom 0.13.0 into wad/ (checked SHA-256; never committed)
 scripts/toolchain.sh make fbtest     # the player's toolchain in Docker (built on first use)
+scripts/toolchain.sh make doom       # the game: doomgeneric + src/
 scripts/toolchain.sh make check      # static, soft float, no FPU instructions
+scripts/smoke.sh <snowsky-disc-qemu checkout>   # headless timedemo under qemu-user
 make card                            # dist/card/: apps/fbtest, apps/doom with the WADs
 ```
 
@@ -42,12 +44,12 @@ owner's go-ahead ([plan](docs/plan.md#on-the-player)).
 
 | Path | What |
 |---|---|
-| `src/` | Doom's DISC platform code (`DG_*`): framebuffer, input, timing; to be written |
+| `src/` | Doom's DISC platform code (`DG_*`): framebuffer, keys, timing, `doom.args`, `doom.log` |
 | `tools/fbtest/` | The pipeline check app, and the reference for the platform code |
 | `third_party/doomgeneric/` | doomgeneric at `e257a09`, as upstream has it |
 | `app/` | The app folders' manifests and arguments (`make card` adds the programs and WADs) |
 | `toolchain/` | The player's static soft-float toolchain (musl, GCC 11.2.1, pinned) |
-| `scripts/` | `toolchain.sh`, `guest.py` (emulator), `fetch-freedoom.sh`, `check-binary.sh` |
+| `scripts/` | `toolchain.sh`, `guest.py` (emulator), `smoke.sh` (qemu-user), `fetch-freedoom.sh`, `check-binary.sh` |
 | `docs/` | [plan](docs/plan.md), [emulator](docs/emulator.md), [feasibility](docs/feasibility.md) |
 
 ## Licences

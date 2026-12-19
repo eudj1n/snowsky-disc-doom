@@ -25,7 +25,8 @@ python3 scripts/guest.py up --reference /some/dir --ota <…/main_os/ota_v273>  
 python3 scripts/guest.py power on                 # stock boots to the home screen (~30 s)
 python3 scripts/guest.py launch apps/fbtest/fbtest
 python3 scripts/guest.py shot fbtest              # work/shots/fbtest.png, the live buffer
-python3 scripts/guest.py key play single          # play, volume_up, volume_down; single, double
+python3 scripts/guest.py key play single          # play, volume_up, volume_down; single, double; power single
+python3 scripts/guest.py term doom                # SIGTERM to the app, the first step of a Power hold
 python3 scripts/guest.py tap 60 60                # where it is seen on the screen, 0..359
 python3 scripts/guest.py read apps/fbtest/fbtest.log
 python3 scripts/guest.py log                      # stock's process_failed.txt: exits, restarts
@@ -42,6 +43,14 @@ python3 scripts/guest.py down
   folder.
 - **When the app ends,** stock logs "Third-party app exited (<status>)" and starts its UI and
   player again.
+- **`card` keeps the card folder** and replaces only its contents: the container's bind mount
+  holds that directory, and a new one at the same path stays invisible to it (the guest then
+  boots with no card).
+
+Without a guest, `scripts/smoke.sh <snowsky-disc-qemu checkout>` runs `build/mips/doom` under
+the image's `qemu-mipsel-static`, with plain files for the framebuffer and input devices:
+`-timedemo demo1` by default, or `-- <arguments>`; `TERM_AFTER=<s>` sends SIGTERM. It writes
+`work/smoke/doom.log` and the framebuffer's pages as PNG.
 
 The install flow through the UI (Browse files → `app.json` → Install → home screen) has not
 been tried here. It uses `app.json`'s flags, so in the emulator it needs a manifest with `"n"`
@@ -70,7 +79,8 @@ From [feasibility §10](feasibility.md#10-testing-before-a-player-q8):
 - **vsync:** a static program gets no timestamp from `FBIO_WAITFORVSYNC`, so use pan-only
   flips.
 - **Audio:** a static program has none.
-- **Power hold:** the viewer turns it into a guest power-off, so test SIGTERM instead.
+- **Power hold:** the viewer turns it into a guest power-off, so test SIGTERM instead
+  (`guest.py term <exe>`).
 - **Backlight:** `/sys/class/backlight` is not stubbed.
 
 The emulator also cannot show:
