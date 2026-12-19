@@ -74,8 +74,8 @@ and below it used):
 - the bottom band sent use (no door in front);
 - in the menu, two bottom taps moved down two items.
 
-On the player, gesture timing and the thresholds above are still to be tuned
-([plan](plan.md), step 7).
+On the owner's player on 2026-12-19, the layout above works, per the owner, who keeps it as it
+is for now. The thresholds stay as they are; step 7 may tune them ([plan](plan.md)).
 
 ## Notes from the player
 
@@ -83,3 +83,4 @@ On the player, gesture timing and the thresholds above are still to be tuned
   the game's picture, would be more convenient. Done the same day: the bottom band fires and a
   tap on the picture uses.
 - 2026-12-19, the owner: save and load through the menu are enough for now; no key gestures.
+- 2026-12-19, the owner, after playing the new layout: it works; keep it as it is for now.

@@ -68,6 +68,12 @@ The CI workflow runs the same on every push to `main` and every pull request.
 Environments → `github-pages` → deployment branches and tags: add the tag rule `v*` beside
 `main`, or a release's deployment is refused.
 
+## Releases
+
+| Tag | Date | What |
+|---|---|---|
+| `v0.1.0` | 2026-12-19 | The first: Doom, Doom II, Final Doom and Freedoom (Phase 1 and 2) as apps, effects and OPL music, keys and touch, the page and its builder |
+
 ## Checked
 
 2026-12-19, before the first release (local, uncommitted work):

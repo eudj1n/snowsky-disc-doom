@@ -40,8 +40,10 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 | 2026-12-19 | **Doom and Doom II with music on the player** (`8f488d7`) | the owner's player, V2.73 | both work, music included, per the owner. `doom.log`, about 2 min each: "The Ultimate DOOM" and "DOOM 2: Hell on Earth"; OPL driver 'disc'; 35.0 fps, one frame per tic; the mixer 30% of one core, the whole process 41–44%; no underruns; menu Quit closed the audio ("disc: exit") |
 | 2026-12-19 | Touch: fire below the picture (held = continuous), use on it; save and load through the menu | stock V2.73 guest, emulator `18a3473` | fire once and five times, use, walk; "game saved." and a load that restored the ammo ([controls.md](controls.md#checked)). The icon shows on the player's home screen (the owner) |
 | 2026-12-19 | The page and its builder; Freedoom 2 | Chrome; stock V2.73 guest, emulator `18a3473`; qemu-user | the builder's packages equal `make card`'s; its Freedoom 2 package installed and played in the guest with its own icon; Freedoom 2's music under qemu-user ([release](release.md#checked)) |
+| 2026-12-19 | The new touch layout on the player (`d001ea9`) | the owner's player, V2.73 | works, per the owner; kept as it is ([controls](controls.md#checked)) |
+| 2026-12-19 | **The first release, `v0.1.0`**, and the page | GitHub | see [release](release.md#releases) |
 
-**Next:** the new touch layout on the player, then step 7's timedemo and tuning.
+**Next:** step 7's timedemo on the player; Freedoom 2 on the player.
 
 ## Steps
 
