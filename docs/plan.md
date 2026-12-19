@@ -20,7 +20,8 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 | 2026-12-19 | Step 1: `src/doomgeneric_disc.c`, keys only; `doom` 581 KB, flags `0x70001007` | `make doom check`, `abi check` | both pass, no warnings |
 | 2026-12-19 | Step 2: `scripts/smoke.sh`, `-timedemo demo1`, `freedoom1.wad` | qemu-user, emulator `97a070c` | "timed 7117 gametics in 310 realtics", then Doom's usual `I_Error` exit (255); last frame upright; `TERM_AFTER=20` ends it through `I_Quit` |
 | 2026-12-19 | Step 3: Doom launched by stock | stock V2.73 guest, emulator `97a070c` | `doom.args` read (Phase 1, 16 MB zone); title demo upright and centred; Play ×4 started E1M1; Vol+ walked, Play double fired (ammo 50 → 49) |
-| 2026-12-19 | Step 5: menu Quit, SIGTERM (`guest.py term doom`) | the same guest | both: "disc: exit" in `doom.log`, "Third-party app exited (0)", stock home screen back. A crash is not tried yet |
+| 2026-12-19 | Step 5: menu Quit, SIGTERM (`guest.py term doom`) | the same guest | both: "disc: exit" in `doom.log`, "Third-party app exited (0)", stock home screen back |
+| 2026-12-19 | Step 5: a crash (SIGSEGV to `doom` mid-game) | the same guest | "Third-party app exited (139)"; stock's UI and player back on the home screen |
 
 ![E1M1 in the emulator](images/doom-e1m1.png) ![The main menu, Quit Game next](images/doom-menu.png)
 
@@ -29,8 +30,7 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 
 | 2026-12-19 | Step 4: touch stick, taps, bands; always-run; next weapon on Play double | the same guest | taps from the title to E1M1; drags walked and turned; a tap fired; the automap and the menu answered to the bands ([controls.md](controls.md#checked)). Use was sent with no door in front |
 
-**Next: step 6, on the player** (the owner), after the emulator's two gaps are fixed. Step 5's
-crash case is still open.
+**Next: step 6, on the player** (the owner), after the emulator's two gaps are fixed.
 
 ## Steps
 
