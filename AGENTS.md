@@ -100,7 +100,7 @@ Verified unless marked otherwise; sources are in [docs/feasibility.md](docs/feas
   `src/compat/choco3.h` (force-included into its `src/` files) and `src/compat/SDL.h` supply
   what they expect from Chocolate Doom 3's headers and SDL. `src/opl_disc.c` is the OPL
   driver, rendered by the mixer thread.
-- The icon is `app/doom/icon.png`, drawn by `tools/icon/make_icon.py` (Pillow): change the
+- The icon is `app/icon.png`, shared by every game app and drawn by `tools/icon/make_icon.py` (Pillow): change the
   script, then run it; never use id's or Bethesda's logos.
 - doomgeneric's `TryRunTics` (an older Chocolate Doom) returns before running the tic its wait
   loop has just built, which drew every tic twice. `main()` therefore starts each

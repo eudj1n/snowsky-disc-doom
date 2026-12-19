@@ -36,8 +36,9 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 (BSD-3-Clause, `wad/FREEDOOM-COPYING.txt` after `scripts/fetch-freedoom.sh`).*
 
 | 2026-12-19 | OPL music (Chocolate Doom 3.1.1's player, Nuked OPL3) and our icon | qemu-user, then the player | music in the WAV with the effects ([audio.md](audio.md#checks-so-far)); the icon is ours (`tools/icon/make_icon.py`), 180×180 RGBA, 13 KB. Awaiting the player |
+| 2026-12-19 | One app per game: Freedoom, Doom, Doom II (and Plutonia, TNT, the shareware Doom when their WADs are there) | qemu-user | the owner's The Ultimate Doom 1.9 and Doom II 1.9 WADs (in `wad/`, ignored by git): each title demo played 24 s with music and effects in the WAV, picture right, clean SIGTERM exit |
 
-**Next:** music and the icon on the player (the owner reinstalls from `app.json` for the
+**Next:** music, the icon and the three game apps on the player (the owner reinstalls from `app.json` for the
 icon); then step 7's timedemo, and the controls from the owner's notes
 ([controls.md](controls.md#notes-from-the-player)).
 
@@ -70,7 +71,7 @@ Each step ends with a check; record the result in the table above.
    *Check:* the timedemo finishes with "timed N gametics" (Doom then exits through
    `I_Error`, status 255). This tests function, not speed.
 3. **The emulator:** `make card`, `guest.py card`, `power on`, then
-   `launch apps/doom/doom`, then `shot`.
+   `launch apps/freedoom/doom` (the folders were `apps/doom` before 2026-12-19), then `shot`.
 
    *Check:* Freedoom's title screen is upright and centred, and `doom.log` shows the
    framebuffer geometry. Then use the keys to start a New Game on E1M1.

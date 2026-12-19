@@ -88,6 +88,9 @@ check:
 
 # The card's content, as it goes to the microSD root: apps/<name>/ with app.json beside the
 # program. WADs come from wad/ (scripts/fetch-freedoom.sh, or your own copy); none is committed.
+# One app per game, <folder>:<WAD>, each only when its WAD is in wad/ (app/README.md).
+GAMES := freedoom:freedoom1.wad doom1:doom1.wad doom:doom.wad doom2:doom2.wad \
+  plutonia:plutonia.wad tnt:tnt.wad
 card:
 	rm -rf dist/card
 	mkdir -p dist/card/apps
@@ -95,9 +98,10 @@ card:
 	test ! -f $(OUT)/fbtest || cp $(OUT)/fbtest dist/card/apps/fbtest/fbtest
 	for t in tonetest tonetest-self; do cp -R app/$$t dist/card/apps/$$t; \
 	  test ! -f $(OUT)/tonetest || cp $(OUT)/tonetest dist/card/apps/$$t/tonetest; done
-	cp -R app/doom dist/card/apps/doom
-	test ! -f $(OUT)/doom || cp $(OUT)/doom dist/card/apps/doom/doom
-	for f in wad/*.wad wad/FREEDOOM-COPYING.txt; do test ! -f "$$f" || cp "$$f" dist/card/apps/doom/; done
+	for g in $(GAMES); do d=$${g%%:*}; w=$${g#*:}; test -f wad/$$w || continue; \
+	  cp -R app/$$d dist/card/apps/$$d; cp app/icon.png wad/$$w dist/card/apps/$$d/; \
+	  test ! -f $(OUT)/doom || cp $(OUT)/doom dist/card/apps/$$d/doom; done
+	test ! -d dist/card/apps/freedoom || cp wad/FREEDOOM-COPYING.txt dist/card/apps/freedoom/
 	find dist/card -name README.md -delete
 
 clean:

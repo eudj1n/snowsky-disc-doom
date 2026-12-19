@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Draw app/doom/icon.png: our own artwork for the home carousel, in the manner of stock's icons
+"""Draw app/icon.png, every game app's icon: our own artwork for the home carousel, in the manner of stock's icons
 (tilted glassy cards on black, a white glyph). A horned skull with glowing eyes; no id or
 Bethesda logo. Needs Pillow. Run from the repository root: python3 tools/icon/make_icon.py"""
 import math
@@ -11,7 +11,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 SIZE = 180  # stock's limit is 180x180 px and 256 KiB
 SS = 4  # drawn at 4x, then reduced: smooth edges
 N = SIZE * SS
-OUT = sys.argv[1] if len(sys.argv) > 1 else "app/doom/icon.png"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "app/icon.png"
 
 
 def gradient(top, bottom):

@@ -28,7 +28,7 @@ scripts/toolchain.sh make fbtest     # the player's toolchain in Docker (built o
 scripts/toolchain.sh make doom       # the game: doomgeneric + src/
 scripts/toolchain.sh make check      # static, soft float, no FPU instructions
 scripts/smoke.sh <snowsky-disc-qemu checkout>   # headless timedemo under qemu-user
-make card                            # dist/card/: apps/fbtest, apps/doom with the WADs
+make card                            # dist/card/: the check apps, and one app per game in wad/
 ```
 
 In the emulator (a disposable stock V2.73 guest; [details](docs/emulator.md)):
@@ -55,8 +55,8 @@ owner's go-ahead ([plan](docs/plan.md#on-the-player)).
 | `tools/tonetest/` | The audio check app: left, right and both, in `managed` and `self` mode |
 | `third_party/doomgeneric/` | doomgeneric at `e257a09`, as upstream has it |
 | `third_party/chocolate-doom/` | Chocolate Doom 3.1.1's OPL music player and Nuked OPL3, as upstream has them ([README](third_party/chocolate-doom/README.md)) |
-| `tools/icon/` | `make_icon.py`, which draws `app/doom/icon.png` (our own artwork) |
-| `app/` | The app folders' manifests and arguments (`make card` adds the programs and WADs) |
+| `tools/icon/` | `make_icon.py`, which draws `app/icon.png` (our own artwork) |
+| `app/` | The app folders: one per game (Freedoom, Doom, Doom II, …) and the check apps ([README](app/README.md)); `make card` adds the programs and WADs |
 | `toolchain/` | The player's static soft-float toolchain (musl, GCC 11.2.1, pinned) |
 | `scripts/` | `toolchain.sh`, `guest.py` (emulator), `smoke.sh` (qemu-user), `wavstat.py` (WAV levels), `fetch-freedoom.sh`, `check-binary.sh` |
 | `docs/` | [plan](docs/plan.md), [controls](docs/controls.md), [sound](docs/audio.md), [emulator](docs/emulator.md), [feasibility](docs/feasibility.md) |
