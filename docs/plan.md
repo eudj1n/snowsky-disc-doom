@@ -27,9 +27,10 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 *Freedoom Phase 1 in the emulator, launched by stock. Freedoom is © the Freedoom contributors
 (BSD-3-Clause, `wad/FREEDOOM-COPYING.txt` after `scripts/fetch-freedoom.sh`).*
 
-**Next: step 4** (touch). doomgeneric compiles out loading and saving the configuration
-(`#if ORIGCODE` in `m_config.c`), so there is no `.default.cfg`: always-run becomes a code
-default, or those two functions are enabled. Savegames are not affected.
+| 2026-12-19 | Step 4: touch stick, taps, bands; always-run; next weapon on Play double | the same guest | taps from the title to E1M1; drags walked and turned; a tap fired; the automap and the menu answered to the bands ([controls.md](controls.md#checked)). Use was sent with no door in front |
+
+**Next: step 6, on the player** (the owner), after the emulator's two gaps are fixed. Step 5's
+crash case is still open.
 
 ## Steps
 
@@ -68,7 +69,7 @@ Each step ends with a check; record the result in the table above.
    - touch as a stick, a quick tap to fire, and the bottom and top bands
      ([feasibility §6](feasibility.md#6-input-q4));
    - holds for continuous fire and for strafing;
-   - always-run in `default.cfg`.
+   - always-run, set in code: doomgeneric never loads or saves its configuration.
 
    *Check, in the emulator:* walk, turn, open E1M1's first door and fire, each confirmed by
    a shot and by `doom.log`.

@@ -5,10 +5,15 @@ Doom for the FiiO SNOWSKY DISC: a port of the GPL Doom engine
 firmware **V2.73**. No flashing, no boot layer: the app is a folder on the microSD card, installed
 from the player's own file browser, and stock comes back when it ends.
 
-**Status (2026-12-19): the MVP is starting.** The toolchain, the engine's build and the app
-pipeline are in place. A test app (`fbtest`) runs in the emulator under stock's own launcher:
-upright picture, keys, touches, its exit and stock's return. Doom's platform code is the next step
-([plan](docs/plan.md)).
+**Status (2026-12-19): Freedoom plays in the emulator.** Stock's own launcher starts it from the
+card: upright picture, keys and touch ([controls](docs/controls.md)), and menu Quit or SIGTERM
+both return to stock. Next is the player itself, with the owner ([plan](docs/plan.md)).
+
+| E1M1 in the emulator | the menu |
+|---|---|
+| ![E1M1](docs/images/doom-e1m1.png) | ![The main menu](docs/images/doom-menu.png) |
+
+*Freedoom Phase 1; Freedoom is © the Freedoom contributors (BSD-3-Clause).*
 
 | fbtest in the emulator | after Play and two touches |
 |---|---|
@@ -50,7 +55,7 @@ owner's go-ahead ([plan](docs/plan.md#on-the-player)).
 | `app/` | The app folders' manifests and arguments (`make card` adds the programs and WADs) |
 | `toolchain/` | The player's static soft-float toolchain (musl, GCC 11.2.1, pinned) |
 | `scripts/` | `toolchain.sh`, `guest.py` (emulator), `smoke.sh` (qemu-user), `fetch-freedoom.sh`, `check-binary.sh` |
-| `docs/` | [plan](docs/plan.md), [emulator](docs/emulator.md), [feasibility](docs/feasibility.md) |
+| `docs/` | [plan](docs/plan.md), [controls](docs/controls.md), [emulator](docs/emulator.md), [feasibility](docs/feasibility.md) |
 
 ## Licences
 

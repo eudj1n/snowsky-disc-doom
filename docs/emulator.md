@@ -27,7 +27,8 @@ python3 scripts/guest.py launch apps/fbtest/fbtest
 python3 scripts/guest.py shot fbtest              # work/shots/fbtest.png, the live buffer
 python3 scripts/guest.py key play single          # play, volume_up, volume_down; single, double; power single
 python3 scripts/guest.py term doom                # SIGTERM to the app, the first step of a Power hold
-python3 scripts/guest.py tap 60 60                # where it is seen on the screen, 0..359
+python3 scripts/guest.py tap 60 60                # where it is seen on the screen, 0..359; --hold S
+python3 scripts/guest.py drag 180 200 180 130 --hold 1.5   # a drag, then held at its end
 python3 scripts/guest.py read apps/fbtest/fbtest.log
 python3 scripts/guest.py log                      # stock's process_failed.txt: exits, restarts
 python3 scripts/guest.py view                     # live viewer at http://localhost:18080

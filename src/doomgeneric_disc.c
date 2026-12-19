@@ -5,7 +5,8 @@
  * The supervisor (stock mq_player --app) starts us with no arguments, in our own folder, so
  * main() reads doom.args there. The picture is doomgeneric's 320x200 drawn 1:1 in the middle
  * of the round 360x360 panel, which is mounted upside down. Keys come from event0 as the
- * kernel's gesture codes (tools/fbtest/fbtest.c is the tested reference for all of this).
+ * kernel's gesture codes, touch from event1 (tools/fbtest/fbtest.c is the tested reference for
+ * the framebuffer and both devices). The controls are docs/controls.md.
  * Output goes to doom.log here: the supervisor would append stderr to internal flash.
  */
 #include <errno.h>
@@ -21,19 +22,36 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "d_event.h"
 #include "doomgeneric.h"
 #include "doomkeys.h"
+#include "doomstat.h"
 #include "i_system.h"
+#include "m_controls.h"
 
 /* <linux/input.h> is left out: its KEY_* names collide with doomkeys.h. */
 #define EV_SYN 0
 #define EV_KEY 1
 #define EV_ABS 3
+#define ABS_X 0x00
+#define ABS_Y 0x01
+#define ABS_MT_POSITION_X 0x35
+#define ABS_MT_POSITION_Y 0x36
+#define ABS_MT_TRACKING_ID 0x39
+#define BTN_TOUCH 0x14a
 
 #define PANEL 360
 #define VIEW_X ((PANEL - DOOMGENERIC_RESX) / 2) /* logical left edge of the picture */
 #define VIEW_Y ((PANEL - DOOMGENERIC_RESY) / 2) /* logical top edge */
 #define TAP_HOLD_MS 80 /* a single/double press reaches us as press+release at once */
+#define KEY_NEXT_WEAPON ']' /* unbound in Doom; ours for key_nextweapon */
+/* Touch, in logical pixels (what the user sees, 0..359) and milliseconds. */
+#define TOUCH_TAP_MS 400 /* a touch shorter than this that stays within TOUCH_SLOP is a tap */
+#define TOUCH_SLOP 10
+#define STICK_DEAD 12 /* vertical offset from touch-down before walking */
+#define TURN_DEAD 6 /* horizontal offset before turning */
+#define MENU_UP_BELOW 140 /* menu taps: above this line up, below MENU_DOWN_FROM down, else select */
+#define MENU_DOWN_FROM 220
 
 /* The 4.4 kernel's input_event: musl's time_t is 64-bit, so read 16-byte records. */
 struct event32 {
@@ -145,6 +163,10 @@ void DG_Init(void)
     atexit(restore_screen);
     I_AtExit(quit, false);
 
+    /* The configuration is never loaded (doomgeneric compiles that out), so these stay. */
+    joybspeed = 29; /* always run: the vanilla setting, any value past the joystick's buttons */
+    key_nextweapon = KEY_NEXT_WEAPON;
+
     keys_fd = open_input("/dev/input/event0");
     touch_fd = open_input("/dev/input/event1");
 }
@@ -175,7 +197,20 @@ uint32_t DG_GetTicksMs(void)
     return (uint32_t)(now_ms() - start_ms);
 }
 
-/* Keys only for now (docs/plan.md step 1); touch comes with step 4. */
+static int in_game(void)
+{
+    return gamestate == GS_LEVEL && !menuactive && !demoplayback; /* the title runs demos */
+}
+
+/* A hold arrives as value 1, repeats as 2, and 0 at the release. */
+static void hold(int value, unsigned char key)
+{
+    if (value == 1)
+        push(1, key);
+    else if (value == 0)
+        push(0, key);
+}
+
 static void key_event(unsigned code, int value)
 {
     switch (code) {
@@ -186,15 +221,12 @@ static void key_event(unsigned code, int value)
             tap('y');
         }
         break;
-    case DISC_PLAY_DOUBLE: /* one shot */
+    case DISC_PLAY_DOUBLE:
         if (value == 1)
-            tap(KEY_FIRE);
+            tap(KEY_NEXT_WEAPON);
         break;
     case DISC_PLAY_HOLD: /* fire for as long as it is held */
-        if (value == 1)
-            push(1, KEY_FIRE);
-        else if (value == 0)
-            push(0, KEY_FIRE);
+        hold(value, KEY_FIRE);
         break;
     case DISC_VOL_UP:
         if (value == 1)
@@ -205,16 +237,10 @@ static void key_event(unsigned code, int value)
             tap(KEY_DOWNARROW);
         break;
     case DISC_VOL_UP_HOLD:
-        if (value == 1)
-            push(1, KEY_STRAFE_R);
-        else if (value == 0)
-            push(0, KEY_STRAFE_R);
+        hold(value, KEY_STRAFE_R);
         break;
     case DISC_VOL_DOWN_HOLD:
-        if (value == 1)
-            push(1, KEY_STRAFE_L);
-        else if (value == 0)
-            push(0, KEY_STRAFE_L);
+        hold(value, KEY_STRAFE_L);
         break;
     case DISC_POWER:
     case DISC_POWER_ON: /* the menu; back */
@@ -224,6 +250,105 @@ static void key_event(unsigned code, int value)
     default: /* Power hold (0x108) is the supervisor's: it ends the app */
         break;
     }
+}
+
+/* One finger. In the game a drag is a stick anchored where it began: up and down walk, left
+   and right turn in proportion. A tap fires in the picture, opens the automap above it and
+   uses below it. Elsewhere (menus, title, intermission) a tap moves up or down or selects. */
+static struct {
+    int raw_x, raw_y, contact; /* as reported since the last SYN_REPORT */
+    int down, x0, y0, x, y, moved, game;
+    uint64_t t0;
+    unsigned char walking; /* KEY_UPARROW or KEY_DOWNARROW while held, else 0 */
+} touch;
+
+static void walk(unsigned char key)
+{
+    if (touch.walking == key)
+        return;
+    if (touch.walking)
+        push(0, touch.walking);
+    if (key)
+        push(1, key);
+    touch.walking = key;
+}
+
+static void touch_tap(void)
+{
+    printf("disc: tap %d,%d %s\n", touch.x0, touch.y0, touch.game ? "game" : menuactive ? "menu" : "screen");
+    if (touch.game) {
+        if (touch.y0 < VIEW_Y)
+            tap(KEY_TAB);
+        else if (touch.y0 >= VIEW_Y + DOOMGENERIC_RESY)
+            tap(KEY_USE);
+        else
+            tap(KEY_FIRE);
+    } else if (menuactive && touch.y0 < MENU_UP_BELOW) {
+        tap(KEY_UPARROW);
+    } else if (menuactive && touch.y0 >= MENU_DOWN_FROM) {
+        tap(KEY_DOWNARROW);
+    } else { /* select; yes; and past the title or an intermission */
+        tap(KEY_USE);
+        tap(KEY_ENTER);
+        tap('y');
+    }
+}
+
+static void touch_frame(void)
+{
+    int x = PANEL - 1 - touch.raw_x, y = PANEL - 1 - touch.raw_y;
+    if (touch.contact && !touch.down) {
+        touch.down = 1;
+        touch.x0 = touch.x = x;
+        touch.y0 = touch.y = y;
+        touch.t0 = now_ms();
+        touch.moved = 0;
+        touch.game = in_game();
+    } else if (touch.contact) {
+        touch.x = x;
+        touch.y = y;
+        if (abs(x - touch.x0) > TOUCH_SLOP || abs(y - touch.y0) > TOUCH_SLOP)
+            touch.moved = 1;
+        if (touch.game && in_game()) {
+            int dy = y - touch.y0;
+            walk(dy < -STICK_DEAD ? KEY_UPARROW : dy > STICK_DEAD ? KEY_DOWNARROW : 0);
+        }
+    } else if (touch.down) {
+        touch.down = 0;
+        walk(0);
+        if (!touch.moved && now_ms() - touch.t0 < TOUCH_TAP_MS)
+            touch_tap();
+    }
+}
+
+static void touch_event(const struct event32 *e)
+{
+    if (e->type == EV_ABS && (e->code == ABS_MT_POSITION_X || e->code == ABS_X))
+        touch.raw_x = e->value;
+    else if (e->type == EV_ABS && (e->code == ABS_MT_POSITION_Y || e->code == ABS_Y))
+        touch.raw_y = e->value;
+    else if (e->type == EV_ABS && e->code == ABS_MT_TRACKING_ID)
+        touch.contact = e->value >= 0;
+    else if (e->type == EV_KEY && e->code == BTN_TOUCH)
+        touch.contact = e->value != 0;
+    else if (e->type == EV_SYN && e->code == 0)
+        touch_frame();
+}
+
+/* Turning, posted once for every I_GetEvent, which G_BuildTiccmd follows: Doom assigns, not
+   adds, a mouse event's data2, and turns right by 8 * data2 angle units in that tic (a key
+   turn is 640). Gentle near the anchor, quick at the edge: 30 px is 16, 100 px 116. */
+static void post_turn(void)
+{
+    if (!touch.down || !touch.game || !in_game())
+        return;
+    int dx = touch.x - touch.x0;
+    int d = abs(dx) - TURN_DEAD;
+    if (d <= 0)
+        return;
+    int amount = (d + d * d / 64) / 2;
+    event_t e = {ev_mouse, 0, dx > 0 ? amount : -amount, 0, 0};
+    D_PostEvent(&e);
 }
 
 static void poll_input(void)
@@ -236,7 +361,7 @@ static void poll_input(void)
             key_event(e.code, e.value);
         }
     while (touch_fd >= 0 && read(touch_fd, &e, sizeof e) == (ssize_t)sizeof e)
-        ; /* drained until touch is mapped */
+        touch_event(&e);
     uint64_t now = now_ms();
     for (unsigned i = 0; i < later_count;) {
         if (later[i].due <= now) {
@@ -257,8 +382,10 @@ int DG_GetKey(int *pressed, unsigned char *key)
     }
     if (head == tail)
         poll_input();
-    if (head == tail)
+    if (head == tail) {
+        post_turn(); /* I_GetEvent's loop ends here */
         return 0;
+    }
     uint16_t item = queue[tail++ % QUEUE];
     *pressed = item >> 8;
     *key = item & 0xff;

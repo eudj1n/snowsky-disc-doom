@@ -14,7 +14,8 @@ touched. The card is dist/card/ (make card) as the guest's microSD.
   guest.py launch apps/fbtest/fbtest         ask stock to run an app, as its UI does
   guest.py key play single|double            a key: play, volume_up, volume_down; power single
   guest.py term doom                         SIGTERM to the app, as the supervisor's Power hold
-  guest.py tap X Y                           a touch, as seen on the screen (0..359)
+  guest.py tap X Y [--hold S]                a touch, as seen on the screen (0..359); 0.3 s
+  guest.py drag X0 Y0 X1 Y1 [--hold S]       a drag over ~0.3 s, then held S s (0.5) at its end
   guest.py shot NAME                         the live screen -> work/shots/NAME.png
   guest.py read apps/fbtest/fbtest.log       a file of the card
   guest.py log                               stock's process_failed.txt (app exits, restarts)
@@ -49,6 +50,33 @@ def compose(state, *args, capture=False, check=True):
                            '-p', state['id'], '-f', str(reference/'emulator/compose.yaml'),
                            '-f', str(reference/'ci/compose.yml'), '-f', state['overlay'], *args],
                           env=env, check=check, text=True, capture_output=capture)
+
+
+# Writes one touch to the guest's event1 from a single process, so its timing holds: a press at
+# the first point, a frame every 30 ms through the rest, `hold` seconds, then the release.
+# Raw coordinates are the framebuffer's: the user sees (359 - x, 359 - y) (snowsky-disc-qemu
+# emulator/docs/touch.md); the frames are the ones emulator.runtime.inject writes.
+TOUCH = '''
+import struct, sys, time
+path, hold = sys.argv[1], float(sys.argv[2])
+points = [tuple(int(v) for v in p.split(',')) for p in sys.argv[3:]]
+ev = lambda t, c, v: struct.pack('<iiHHi', 0, 0, t, c, v)
+def write(data):
+    with open(path, 'ab') as f:
+        f.write(data)
+for i, (x, y) in enumerate(points):
+    if i:
+        time.sleep(0.03)
+    frame = ev(3, 0x35, x) + ev(3, 0x36, y) + ev(3, 0, x) + ev(3, 1, y)
+    write((ev(3, 0x39, 0) + frame + ev(1, 0x14a, 1) if i == 0 else frame) + ev(0, 0, 0))
+time.sleep(hold)
+write(ev(3, 0x39, -1) + ev(1, 0x14a, 0) + ev(0, 0, 0))
+'''
+
+
+def touch(state, points, hold):
+    inside(state, 'python3', '-c', TOUCH, f'{GUEST}/dev/input/event1', str(hold),
+           *(f'{359 - x},{359 - y}' for x, y in points))
 
 
 def inside(state, *command, capture=False, check=True):
@@ -154,6 +182,11 @@ def main():
     t = sub.add_parser('tap')
     t.add_argument('x', type=int)
     t.add_argument('y', type=int)
+    t.add_argument('--hold', type=float, default=0.3, help='seconds; 0.3 opens a stock list item')
+    d = sub.add_parser('drag')
+    for name in ('x0', 'y0', 'x1', 'y1'):
+        d.add_argument(name, type=int)
+    d.add_argument('--hold', type=float, default=0.5, help='seconds held at the end')
     s = sub.add_parser('shot')
     s.add_argument('name')
     r = sub.add_parser('read')
@@ -196,15 +229,18 @@ Buttons('{GUEST}', None).pulse(CODES['{'play_pause' if args.name == 'play' else 
         if not re.fullmatch(r'[A-Za-z0-9._-]{1,15}', args.program):
             raise SystemExit('An executable name (at most 15 characters, as the kernel keeps it)')
         inside(state, 'pkill', '-TERM', '-x', args.program)
-    elif args.action == 'tap':
-        if not (0 <= args.x <= 359 and 0 <= args.y <= 359):
-            raise SystemExit('x and y: 0..359, as seen on the screen')
-        # A short tap (0.3 s; 30_tap.sh holds 1 s, a long press). Raw coordinates are the
-        # framebuffer's: the user sees (359 - x, 359 - y) (snowsky-disc-qemu emulator/docs/touch.md).
-        event = f'{GUEST}/dev/input/event1'
-        inside(state, 'bash', '-c', 'cd /repo && python3 -m emulator.runtime.inject press "$1" "$2" "$3"'
-               ' && sleep 0.3 && python3 -m emulator.runtime.inject release x x "$3"',
-               'tap', str(359 - args.x), str(359 - args.y), event)
+    elif args.action in ('tap', 'drag'):
+        if args.action == 'tap':
+            points = [(args.x, args.y)]
+        else:
+            steps = 10
+            points = [(args.x0 + (args.x1 - args.x0) * i // steps, args.y0 + (args.y1 - args.y0) * i // steps)
+                      for i in range(steps + 1)]
+        if not all(0 <= v <= 359 for point in points for v in point):
+            raise SystemExit('Coordinates: 0..359, as seen on the screen')
+        if not 0 <= args.hold <= 10:
+            raise SystemExit('--hold: 0..10 seconds')
+        touch(state, points, args.hold)
     elif args.action == 'shot':
         if not re.fullmatch(r'[A-Za-z0-9._-]+', args.name):
             raise SystemExit('A plain file name')
