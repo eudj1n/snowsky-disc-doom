@@ -87,8 +87,8 @@ Each step ends with a check; record the result in the table above.
 7. **Measure on the player:** `-timedemo demo1` (fps), `VmRSS` at exit, and the timing of key
    gestures. Then tune the mapping.
 
-After the MVP: sound ([audio.md](audio.md): effects are mixed and checked on a host;
-`tonetest` is next on the player, then `self` mode's DAC and OPL music), our own icon, save and
+After the MVP: sound ([audio.md](audio.md): effects and both audio modes are written and
+checked on a host; `tonetest` is next on the player, then OPL music), our own icon, save and
 load (Vol+/Vol− double), and Freedoom's other maps.
 
 ## On the player

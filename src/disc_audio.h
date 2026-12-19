@@ -14,8 +14,10 @@
 struct disc_audio;
 
 /* The output: a WAV file at wav_path when given (written at the real-time pace), else the
-   player's PCM. In `self` mode the DAC is prepared first. NULL on failure, logged. */
-struct disc_audio *disc_audio_open(const char *wav_path);
+   player's PCM. In `self` mode the app prepares the route and the DACs first, with
+   `attenuation` 0..255 in 0.5 dB steps (-1: stock's 72, -36 dB); in `managed` mode the
+   supervisor has (at 72). NULL on failure, logged. */
+struct disc_audio *disc_audio_open(const char *wav_path, int attenuation);
 
 /* Writes `count` frames, blocking as the device does. 0, or -1 once the output has failed
    for good. */

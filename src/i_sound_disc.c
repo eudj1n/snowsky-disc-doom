@@ -10,6 +10,8 @@
  *
  * `-wavout <file>` writes the stream to a WAV file instead of the PCM (scripts/smoke.sh).
  * `-sfxgain <0..100>` scales the whole mix (default 50).
+ * `-dacatt <0..255>` is the DACs' attenuation in `self` mode, 0.5 dB a step (default 72,
+ * -36 dB, as stock's supervisor sets for `managed` apps). Lower is louder.
  */
 #include <pthread.h>
 #include <signal.h>
@@ -48,7 +50,7 @@ static struct channel channels[CHANNELS];
 static struct disc_audio *output;
 static pthread_t mixer;
 static volatile int running, finished;
-static int use_prefix, gain = 50;
+static int use_prefix, gain = 50, attenuation = -1;
 static int32_t mix_buffer[2 * DISC_AUDIO_PERIOD];
 static int32_t accumulator[2 * DISC_AUDIO_PERIOD];
 
@@ -150,8 +152,11 @@ static boolean Init(boolean use_sfx_prefix)
     if (p > 0)
         gain = atoi(myargv[p + 1]);
     gain = gain < 0 ? 0 : gain > 100 ? 100 : gain;
+    p = M_CheckParmWithArgs("-dacatt", 1);
+    if (p > 0)
+        attenuation = atoi(myargv[p + 1]);
     use_prefix = use_sfx_prefix;
-    output = disc_audio_open(wav);
+    output = disc_audio_open(wav, attenuation);
     if (!output) {
         printf("sound: no output, no effects\n");
         return false;

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  *
  * tonetest: does sound come out of a DISC app? The first audio check on a player, as fbtest
- * is for the screen and input. It plays, at -30 dBFS:
+ * is for the screen and input. It plays, at -18 dBFS (and the DACs attenuate by 36 dB, in
+ * both modes):
  *   1 s silence, 1 kHz LEFT only 1 s, 0.5 s silence, 1 kHz RIGHT only 1 s, 0.5 s silence,
  *   500 Hz BOTH 1 s, 0.5 s silence
  * and ends. The screen says how it went: blue while starting, green while playing, grey when
@@ -9,7 +10,8 @@
  * parameters and how long each part took by the clock (the device's pace).
  *
  * The audio mode comes from app.json through the supervisor (FIIO_APP_AUDIO_MODE): apps/tonetest
- * is `managed`, apps/tonetest-self is `self` (see src/disc_audio.c for what self does yet).
+ * is `managed`, apps/tonetest-self is `self` (the app routes and prepares the DACs itself, as
+ * src/disc_audio.c does it).
  * On a host, `tonetest out.wav` writes the same sequence to a WAV file instead.
  */
 #include <fcntl.h>
@@ -26,7 +28,7 @@
 
 #include "disc_audio.h"
 
-#define AMPLITUDE 67906763 /* 2^31 at -30 dBFS */
+#define AMPLITUDE 270352173 /* 2^31 at -18 dBFS */
 #define TABLE 96 /* one 500 Hz cycle at 48 kHz; 1 kHz takes every other entry */
 enum { BLUE = 0x0000ff, GREEN = 0x00c000, GREY = 0x606060, RED = 0xff0000 }; /* red at bit 16 */
 
@@ -114,7 +116,7 @@ int main(int argc, char **argv)
     printf("tonetest: start, pid %d\n", (int)getpid());
     screen(BLUE);
 
-    struct disc_audio *audio = disc_audio_open(wav);
+    struct disc_audio *audio = disc_audio_open(wav, -1);
     if (!audio) {
         printf("tonetest: no audio output\n");
         screen(RED);
