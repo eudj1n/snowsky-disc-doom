@@ -57,3 +57,9 @@ shot and by `doom.log`:
 
 On the player, gesture timing and the thresholds above are still to be tuned
 ([plan](plan.md), step 7).
+
+## Notes from the player
+
+- 2026-12-19, the owner, after the first game: firing by a tap **in the bottom area**, not on
+  the game's picture, would be more convenient. Not changed yet, by the owner's choice; it
+  belongs with step 7's tuning.

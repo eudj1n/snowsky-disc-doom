@@ -95,15 +95,23 @@ Verified unless marked otherwise; sources are in [docs/feasibility.md](docs/feas
 - doomgeneric compiles out three things under `ORIGCODE`: the `@file` response loader (so
   `main()` reads `doom.args` itself), loading and saving the configuration (`m_config.c`), and
   `I_Quit`'s own `exit(0)`. Its exit functions still run, and `D_Endoom` exits 0 among them.
+- `third_party/chocolate-doom/` is Chocolate Doom 3.1.1's OPL music player, MIDI reader, OPL
+  library and Nuked OPL3, as upstream has them (same rule; [README](third_party/chocolate-doom/README.md)).
+  `src/compat/choco3.h` (force-included into its `src/` files) and `src/compat/SDL.h` supply
+  what they expect from Chocolate Doom 3's headers and SDL. `src/opl_disc.c` is the OPL
+  driver, rendered by the mixer thread.
+- The icon is `app/doom/icon.png`, drawn by `tools/icon/make_icon.py` (Pillow): change the
+  script, then run it; never use id's or Bethesda's logos.
 - doomgeneric's `TryRunTics` (an older Chocolate Doom) returns before running the tic its wait
   loop has just built, which drew every tic twice. `main()` therefore starts each
   `doomgeneric_Tick()` in a new tic period (`wait_for_tic`, skipped for `-timedemo`); keep it.
   `doom.log` gets frame, tic and CPU figures every 10 s, and the mixer's CPU share.
 - Sound ([docs/audio.md](docs/audio.md)): `src/disc_audio.c` is the output (raw ALSA ioctls to
-  `hw:0,3`, or a WAV file with `-wavout`), `src/i_sound_disc.c` doomgeneric's module (a mixer
-  thread), `tools/tonetest` the player check. Rules: no `STATUS`/`SYNC_PTR` ioctls (time64
-  layouts); after an underrun reopen the PCM, never restart it on the same handle; close the
-  PCM before the DAC; integer arithmetic only. `scripts/wavstat.py` prints a WAV's levels.
+  `hw:0,3`, or a WAV file with `-wavout`), `src/i_sound_disc.c` doomgeneric's sound and music
+  modules (a mixer thread that also renders the OPL), `tools/tonetest` the player check. Rules:
+  no `STATUS`/`SYNC_PTR` ioctls (time64 layouts); after an underrun reopen the PCM, never
+  restart it on the same handle; close the PCM before the DAC; integer arithmetic in our code
+  (upstream's rare float, such as a tempo change, runs in soft float). `scripts/wavstat.py` prints a WAV's levels.
 - `scripts/guest.py` drives a stock V2.73 guest (`up`, `power`, `card`, `launch`, `key`, `term`,
   `tap`, `shot`, `read`, `log`, `view`, `down`); `scripts/smoke.sh` runs `doom` headless under
   qemu-user, with no guest. It needs a clean snowsky-disc-qemu checkout at or

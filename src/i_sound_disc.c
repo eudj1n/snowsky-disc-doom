@@ -1,15 +1,18 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  *
- * doomgeneric's sound module for the DISC: sound effects mixed into disc_audio's 48 kHz
- * stereo stream by a thread of their own. Music is not played yet (a module that does
- * nothing).
+ * doomgeneric's sound and music modules for the DISC: sound effects and OPL music mixed into
+ * disc_audio's 48 kHz stereo stream by a thread of their own. The music is Chocolate Doom's
+ * OPL player (third_party/chocolate-doom) with Nuked OPL3, rendered by src/opl_disc.c in the
+ * same thread, so it needs the effects' output: no output, no music.
  *
  * Doom's effects are DMX lumps: 8-bit unsigned mono, usually 11025 Hz, with 16 padding bytes
  * at each end. Each channel steps through its sample in 16.16 fixed point with linear
  * interpolation; everything is integer arithmetic, which the soft-float player needs.
  *
  * `-wavout <file>` writes the stream to a WAV file instead of the PCM (scripts/smoke.sh).
- * `-sfxgain <0..100>` scales the whole mix (default 50).
+ * `-sfxgain <0..100>` scales the effects (default 50). `-musicgain <0..400>` scales the music
+ * (default 100, where the OPL's full scale is the output's; the OPL is quiet, so this sits
+ * about 6 dB under the effects). Doom's own menu volumes act within both.
  * `-dacatt <0..255>` is the DACs' attenuation in `self` mode, 0.5 dB a step (default 72,
  * -36 dB, as stock's supervisor sets for `managed` apps). Lower is louder.
  */
@@ -22,6 +25,7 @@
 
 #include "disc_audio.h"
 #include "i_sound.h"
+#include "opl_disc.h"
 #include "m_argv.h"
 #include "w_wad.h"
 #include "z_zone.h"
@@ -29,6 +33,7 @@
 #define CHANNELS 16 /* Doom asks for snd_channels (8) */
 #define FULL (1 << 23) /* one channel at full volume, before the shift to S32 */
 #define STATS_PERIODS 250 /* 10 s of output between mixer stats lines */
+#define MUSIC_GAIN 100
 
 /* i_sound.c binds these when FEATURE_SOUND is set (they belong to SDL's module). */
 int use_libsamplerate = 0;
@@ -51,9 +56,15 @@ static struct channel channels[CHANNELS];
 static struct disc_audio *output;
 static pthread_t mixer;
 static volatile int running, finished;
-static int use_prefix, gain = 50, attenuation = -1;
+static int use_prefix, gain = 50, music_gain = MUSIC_GAIN, attenuation = -1;
 static int32_t mix_buffer[2 * DISC_AUDIO_PERIOD];
 static int32_t accumulator[2 * DISC_AUDIO_PERIOD];
+static int16_t music_buffer[2 * DISC_AUDIO_PERIOD];
+
+int disc_sound_mixing(void)
+{
+    return running && !finished;
+}
 
 /* Returns how many channels played in this period. */
 static unsigned mix(unsigned frames)
@@ -82,8 +93,12 @@ static unsigned mix(unsigned frames)
         }
     }
     pthread_mutex_unlock(&lock);
+    /* An OPL sample of 32767 is full scale: FULL is 32768 << 8. */
+    int music = disc_opl_render(music_buffer, frames), music_scale = 256 * music_gain / 100;
     for (unsigned i = 0; i < 2 * frames; i++) {
         int32_t v = accumulator[i] / 100 * gain;
+        if (music)
+            v += music_buffer[i] * music_scale;
         v = v > FULL - 1 ? FULL - 1 : v < -FULL ? -FULL : v;
         mix_buffer[i] = v * 256;
     }
@@ -174,6 +189,10 @@ static boolean Init(boolean use_sfx_prefix)
     if (p > 0)
         gain = atoi(myargv[p + 1]);
     gain = gain < 0 ? 0 : gain > 100 ? 100 : gain;
+    p = M_CheckParmWithArgs("-musicgain", 1);
+    if (p > 0)
+        music_gain = atoi(myargv[p + 1]);
+    music_gain = music_gain < 0 ? 0 : music_gain > 400 ? 400 : music_gain;
     p = M_CheckParmWithArgs("-dacatt", 1);
     if (p > 0)
         attenuation = atoi(myargv[p + 1]);
@@ -281,46 +300,80 @@ sound_module_t DG_sound_module = {
     UpdateSoundParams, StartSound, StopSound, SoundIsPlaying, CacheSounds,
 };
 
-/* ---- music: nothing yet ---- */
+/* ---- music: Chocolate Doom's OPL player, rendered in mix() ---- */
+
+/* doomgeneric calls its music module whether or not Init succeeded, so every entry checks.
+   Chocolate Doom's `music_opl_module` goes by this name here (src/compat/choco3.h). */
+extern const music_module_t disc_music_opl_module;
+#define music_opl_module disc_music_opl_module
+static boolean music_on;
 
 static boolean MusicInit(void)
 {
-    return false;
+    music_on = music_opl_module.Init();
+    if (music_on)
+        printf("music: OPL at %d Hz, gain %d%%\n", DISC_AUDIO_RATE, music_gain);
+    else
+        printf("music: none\n");
+    return music_on;
 }
 
-static void MusicNothing(void)
+static void MusicShutdown(void)
 {
+    if (music_on)
+        music_opl_module.Shutdown();
+    music_on = false;
 }
 
 static void MusicVolume(int volume)
 {
-    (void)volume;
+    if (music_on)
+        music_opl_module.SetMusicVolume(volume);
+}
+
+static void MusicPause(void)
+{
+    if (music_on)
+        music_opl_module.PauseMusic();
+}
+
+static void MusicResume(void)
+{
+    if (music_on)
+        music_opl_module.ResumeMusic();
 }
 
 static void *MusicRegister(void *data, int length)
 {
-    (void)data;
-    (void)length;
-    return NULL;
+    return music_on ? music_opl_module.RegisterSong(data, length) : NULL;
 }
 
 static void MusicUnregister(void *handle)
 {
-    (void)handle;
+    if (music_on)
+        music_opl_module.UnRegisterSong(handle);
 }
 
 static void MusicPlay(void *handle, boolean looping)
 {
-    (void)handle;
-    (void)looping;
+    if (music_on)
+        music_opl_module.PlaySong(handle, looping);
+}
+
+static void MusicStop(void)
+{
+    if (music_on)
+        music_opl_module.StopSong();
 }
 
 static boolean MusicPlaying(void)
 {
-    return false;
+    return music_on && music_opl_module.MusicIsPlaying();
 }
 
+static snddevice_t music_devices[] = {SNDDEVICE_ADLIB, SNDDEVICE_SB};
+
 music_module_t DG_music_module = {
-    devices, sizeof devices / sizeof *devices, MusicInit, MusicNothing, MusicVolume, MusicNothing,
-    MusicNothing, MusicRegister, MusicUnregister, MusicPlay, MusicNothing, MusicPlaying, MusicNothing,
+    music_devices, sizeof music_devices / sizeof *music_devices, MusicInit, MusicShutdown, MusicVolume,
+    MusicPause, MusicResume, MusicRegister, MusicUnregister, MusicPlay, MusicStop, MusicPlaying, NULL,
 };

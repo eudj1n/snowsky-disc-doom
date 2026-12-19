@@ -35,8 +35,11 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 *Freedoom Phase 1 in the emulator, launched by stock. Freedoom is © the Freedoom contributors
 (BSD-3-Clause, `wad/FREEDOOM-COPYING.txt` after `scripts/fetch-freedoom.sh`).*
 
-**Next:** step 7's timedemo on the player, and the owner's notes on the controls; then music,
-since the player has plenty of CPU to spare.
+| 2026-12-19 | OPL music (Chocolate Doom 3.1.1's player, Nuked OPL3) and our icon | qemu-user, then the player | music in the WAV with the effects ([audio.md](audio.md#checks-so-far)); the icon is ours (`tools/icon/make_icon.py`), 180×180 RGBA, 13 KB. Awaiting the player |
+
+**Next:** music and the icon on the player (the owner reinstalls from `app.json` for the
+icon); then step 7's timedemo, and the controls from the owner's notes
+([controls.md](controls.md#notes-from-the-player)).
 
 ## Steps
 
@@ -91,9 +94,8 @@ Each step ends with a check; record the result in the table above.
 7. **Measure on the player:** `-timedemo demo1` (fps), `VmRSS` at exit, and the timing of key
    gestures. Then tune the mapping.
 
-After the MVP: sound ([audio.md](audio.md): effects are written, and both audio modes work on
-the player with `tonetest` and in Doom; OPL music is next), our own icon, save and
-load (Vol+/Vol− double), and Freedoom's other maps.
+After the MVP: sound ([audio.md](audio.md): effects work on the player; OPL music is written),
+the icon (written), save and load (Vol+/Vol− double), and Freedoom's other maps.
 
 ## On the player
 

@@ -1,7 +1,8 @@
 # Sound
 
-Doom's sound effects play through the player's own output path, at 48 kHz. Music is not
-played yet. The reasoning behind this design is in [feasibility §7](feasibility.md#7-audio-q5).
+Doom's sound effects and its music play through the player's own output path, at 48 kHz. The
+music is an emulated OPL (AdLib) chip, as most players heard Doom in 1993. The reasoning behind
+this design is in [feasibility §7](feasibility.md#7-audio-q5).
 
 ## How it works
 
@@ -35,10 +36,21 @@ played yet. The reasoning behind this design is in [feasibility §7](feasibility
   - A thread mixes up to 16 channels of Doom's 8-bit DMX samples, resampled from 11 kHz with
     linear interpolation, with Doom's volume and stereo separation. Everything is integer
     arithmetic.
-  - The mix is scaled by `-sfxgain` (0–100, default 50) and written a period at a time.
-  - If there is no output (as in the emulator), the game runs silent.
+  - The effects are scaled by `-sfxgain` (0–100, default 50), the music by `-musicgain`
+    (0–400, default 100), and the mix is written a period at a time.
+  - If there is no output (as in the emulator), the game runs silent, music included.
   - At exit the mixer stops within 300 ms, then the PCM closes, then the DAC.
-  - The music module does nothing.
+- **Music: Chocolate Doom 3.1.1's OPL player** ([third_party/chocolate-doom](../third_party/chocolate-doom/README.md)).
+  - `i_oplmusic.c` turns the WAD's MUS lumps (through MIDI) into OPL register writes with the
+    WAD's `GENMIDI` instruments, copying DMX's quirks. Nuked OPL3 emulates the chip.
+  - `src/opl_disc.c` is the OPL driver: the mixer thread renders the chip at 48 kHz into each
+    period and runs the music's timed events at their exact sample. The music's register writes
+    from the game thread wait for a render to finish (one lock), so none lands halfway.
+  - Doom's music module (`DG_music_module` in `src/i_sound_disc.c`) passes everything to it.
+    doomgeneric calls that module even after a failed start, so each entry checks first.
+  - The music needs the effects' mixer: with no output, or `-nosfx`, there is no music
+    ("music: none" in `doom.log`). `-nomusic` turns it off.
+  - Each song is written to `/tmp/doom.mid` for the MIDI reader, then removed (upstream's way).
 - **`tools/tonetest/tonetest.c`: the first check on a player.** It plays at −18 dBFS, and
   the DACs then attenuate by 36 dB in both modes:
   1 s of silence; 1 kHz in the **left** ear for 1 s; 1 kHz in the **right** ear for 1 s;
@@ -60,6 +72,8 @@ played yet. The reasoning behind this design is in [feasibility §7](feasibility
 | 2026-12-19 | **`tonetest-self` on the player, `self`** | the same sound. `FIIO_APP_AUDIO_MODE` unset; `LO3_MUX` (numid 20) set to `LI11`; the 14 DAC ioctls passed ("DACs ready: 48 kHz, 32-bit, attenuation 72"); the same timings; closed cleanly |
 | 2026-12-19 | Doom's mixer and frame statistics, 30 s title demo with `-wavout` (qemu-user) | a line from each every 10 s; up to 8 channels at once; the mix as before (peak −8.0 dBFS). Host figures only: the player's are what count |
 | 2026-12-19 | **Doom with sound on the player** (`self`, gain 50, attenuation 72) | works, per the owner. The mixer took 0.3–0.7% of one core, up to 8 channels; the whole game 12–16% at 35 fps; no underruns; menu Quit closed the audio cleanly |
+| 2026-12-19 | Music, 40 s title demo with `-wavout` (qemu-user) | "OPL_Init: Using driver 'disc'"; the title's music, then the demo's level music with the effects over it, no gaps. Music alone at `-musicgain 100`: about −31 dBFS RMS, the effects about −25; peak of the mix −8.1 dBFS. The mixer's CPU went from 0.7% to 15–16% of one core under qemu, so Nuked OPL3 is now most of its work; on the player that may be roughly double (the game thread runs about twice as slow there as under qemu) |
+| 2026-12-19 | Music with no output (qemu-user, `-timedemo`) | "music: no mixer running, so no OPL", "music: none"; the timedemo as before (319 realtics) |
 
 Listen to the mix: `scripts/smoke.sh <qemu checkout> -- -iwad /doom/wad/freedoom1.wad -mb 16
 -wavout /out/doom.wav` with `TERM_AFTER=25`. Then open `work/smoke/doom.wav`, or print its levels
@@ -97,9 +111,9 @@ steps, default 72; lower is louder) to `doom.args`.
 
 ## Next
 
-1. **Music:** Chocolate Doom's `i_oplmusic.c` and `opl/` (DBOPL, GPL-2+) with the WAD's
-   `GENMIDI`, rendered into the same mixer. The player has room for it: Doom with effects
-   uses about 15% of one core.
+1. **Music on the player:** the mixer's line in `doom.log` gives the cost of Nuked OPL3 there.
+   If it is too high (or `audio: WRITEI_FRAMES: Broken pipe` appears), Chocolate Doom 2.3's
+   DBOPL is the lighter emulator.
 2. **Lower latency:** smaller periods, if the driver accepts them.
 3. **The emulator:** a static app gets no sound there, and a `managed` app does not start
    without `/dev/snd/controlC0`. Modelling both would belong in snowsky-disc-qemu.

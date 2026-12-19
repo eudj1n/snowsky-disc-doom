@@ -22,6 +22,11 @@ ENGINE_SRC := dummy am_map doomdef doomstat dstrings d_event d_items d_iwad d_lo
   r_sky r_things sha1 sounds statdump st_lib st_stuff s_sound tables v_video wi_stuff w_checksum \
   w_file w_main w_wad z_zone w_file_stdc i_input i_video doomgeneric mus2mid
 ENGINE_OBJ   := $(ENGINE_SRC:%=$(OUT)/engine/%.o)
+# Chocolate Doom 3.1.1's OPL music: its player, MIDI reader, OPL library and Nuked OPL3.
+CHOCO      := third_party/chocolate-doom
+CHOCO_SRC  := src/i_oplmusic src/midifile opl/opl opl/opl_queue opl/opl3
+CHOCO_OBJ  := $(CHOCO_SRC:%=$(OUT)/choco/%.o)
+CHOCO_INC  := -I$(ENGINE) -I$(CHOCO)/src -I$(CHOCO)/opl
 PLATFORM_SRC := $(wildcard src/*.c)
 PLATFORM_OBJ := $(PLATFORM_SRC:src/%.c=$(OUT)/src/%.o)
 
@@ -29,10 +34,10 @@ PLATFORM_OBJ := $(PLATFORM_SRC:src/%.c=$(OUT)/src/%.o)
 # soft float, and the toolchain's libc is legacy-NaN (docs/feasibility.md section 4).
 ARCH    := -march=mips32r2 -msoft-float
 CFLAGS  := -O2 $(ARCH) -ffunction-sections -fdata-sections
-# FEATURE_SOUND: our sound module (src/i_sound_disc.c); src/sdl has the empty SDL_mixer.h that
-# doomgeneric's i_sound.c includes with it.
+# FEATURE_SOUND: our sound and music modules (src/i_sound_disc.c). src/compat stands in for the
+# SDL headers that upstream code includes: an empty SDL_mixer.h, and SDL.h's mutex and condition.
 DOOM    := -DNORMALUNIX -DLINUX -D_DEFAULT_SOURCE -DDOOMGENERIC_RESX=320 -DDOOMGENERIC_RESY=200 \
-  -DFEATURE_SOUND -Isrc/sdl
+  -DFEATURE_SOUND -Isrc/compat
 LDFLAGS := -static -Wl,--gc-sections -s
 
 # Every object depends on the flags it was built with: a change rebuilds them.
@@ -53,11 +58,21 @@ $(OUT)/engine/%.o: $(ENGINE)/%.c $(FLAGS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -fcommon -w $(DOOM) -c $< -o $@
 
-$(OUT)/src/%.o: src/%.c src/disc_audio.h $(FLAGS)
+# Chocolate Doom's files as upstream wrote them, like the engine. Its src/ files get
+# src/compat/choco3.h first: the bits of Chocolate Doom 3's headers that doomgeneric lacks.
+$(OUT)/choco/src/%.o: $(CHOCO)/src/%.c src/compat/choco3.h $(FLAGS)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -fcommon -Wall -Wextra $(DOOM) -I$(ENGINE) -c $< -o $@
+	$(CC) $(CFLAGS) -fcommon -w $(DOOM) $(CHOCO_INC) -include src/compat/choco3.h -c $< -o $@
 
-$(OUT)/doom: $(ENGINE_OBJ) $(PLATFORM_OBJ)
+$(OUT)/choco/opl/%.o: $(CHOCO)/opl/%.c src/compat/SDL.h $(FLAGS)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -fcommon -w $(DOOM) $(CHOCO_INC) -c $< -o $@
+
+$(OUT)/src/%.o: src/%.c src/disc_audio.h src/opl_disc.h $(FLAGS)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -fcommon -Wall -Wextra $(DOOM) $(CHOCO_INC) -c $< -o $@
+
+$(OUT)/doom: $(ENGINE_OBJ) $(CHOCO_OBJ) $(PLATFORM_OBJ)
 	@test -n "$(PLATFORM_OBJ)" || { echo 'No platform code yet: src/*.c (docs/plan.md, step 1)' >&2; exit 1; }
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 

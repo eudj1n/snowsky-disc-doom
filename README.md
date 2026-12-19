@@ -5,9 +5,10 @@ Doom for the FiiO SNOWSKY DISC: a port of the GPL Doom engine
 firmware **V2.73**. No flashing, no boot layer: the app is a folder on the microSD card, installed
 from the player's own file browser, and stock comes back when it ends.
 
-**Status (2026-12-19): Freedoom plays in the emulator.** Stock's own launcher starts it from the
-card: upright picture, keys and touch ([controls](docs/controls.md)), and menu Quit or SIGTERM
-both return to stock. Next is the player itself, with the owner ([plan](docs/plan.md)).
+**Status (2026-12-19): Freedoom plays on the player, with sound effects.** Stock's own launcher
+starts it from the card: upright picture, keys and touch ([controls](docs/controls.md)), 35 fps,
+and menu Quit returns to stock. OPL music and the app's icon are written and wait for the
+player ([plan](docs/plan.md)).
 
 | E1M1 in the emulator | the menu |
 |---|---|
@@ -53,6 +54,8 @@ owner's go-ahead ([plan](docs/plan.md#on-the-player)).
 | `tools/fbtest/` | The pipeline check app, and the reference for the platform code |
 | `tools/tonetest/` | The audio check app: left, right and both, in `managed` and `self` mode |
 | `third_party/doomgeneric/` | doomgeneric at `e257a09`, as upstream has it |
+| `third_party/chocolate-doom/` | Chocolate Doom 3.1.1's OPL music player and Nuked OPL3, as upstream has them ([README](third_party/chocolate-doom/README.md)) |
+| `tools/icon/` | `make_icon.py`, which draws `app/doom/icon.png` (our own artwork) |
 | `app/` | The app folders' manifests and arguments (`make card` adds the programs and WADs) |
 | `toolchain/` | The player's static soft-float toolchain (musl, GCC 11.2.1, pinned) |
 | `scripts/` | `toolchain.sh`, `guest.py` (emulator), `smoke.sh` (qemu-user), `wavstat.py` (WAV levels), `fetch-freedoom.sh`, `check-binary.sh` |
@@ -63,6 +66,7 @@ owner's go-ahead ([plan](docs/plan.md#on-the-player)).
 - This repository: **GPL-2.0** ([LICENSE](LICENSE)), the engine's licence. New source files are
   GPL-2.0-or-later, as doomgeneric's are.
 - `toolchain/Dockerfile`: MIT ([toolchain/diskos-tooling.MIT](toolchain/diskos-tooling.MIT)).
+- Chocolate Doom's files (GPL-2.0-or-later) keep their upstream headers and `COPYING.md`.
 - Freedoom (BSD-3-Clause) is fetched, not committed; its notice goes to the card with the WAD.
   Commercial WADs are the user's own and are never committed or shipped.
 - DOOM is a trademark of id Software. This is a port of the GPL source release, not affiliated
