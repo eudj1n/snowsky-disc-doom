@@ -102,14 +102,29 @@ static void push(int pressed, unsigned char key)
         queue[head++ % QUEUE] = (uint16_t)((pressed ? 0x100 : 0) | key);
 }
 
+static void release_at(unsigned char key, uint64_t due)
+{
+    if (later_count < QUEUE) {
+        later[later_count].due = due;
+        later[later_count++].key = key;
+    }
+}
+
+/* Drop the releases still waiting for `key`: it is pressed again. */
+static void cancel_release(unsigned char key)
+{
+    for (unsigned i = 0; i < later_count;)
+        if (later[i].key == key)
+            later[i] = later[--later_count];
+        else
+            i++;
+}
+
 /* A whole tap: pressed now, released after Doom has seen it for a few tics. */
 static void tap(unsigned char key)
 {
     push(1, key);
-    if (later_count < QUEUE) {
-        later[later_count].due = now_ms() + TAP_HOLD_MS;
-        later[later_count++].key = key;
-    }
+    release_at(key, now_ms() + TAP_HOLD_MS);
 }
 
 static void on_term(int signal_number)
@@ -287,12 +302,13 @@ static void key_event(unsigned code, int value)
     }
 }
 
-/* One finger. In the game a drag is a stick anchored where it began: up and down walk, left
-   and right turn in proportion. A tap fires in the picture, opens the automap above it and
-   uses below it. Elsewhere (menus, title, intermission) a tap moves up or down or selects. */
+/* One finger. In the game, a touch below the picture fires from touch-down until it lifts. On
+   the picture and above it, a drag is a stick anchored where it began: up and down walk, left
+   and right turn in proportion; a tap uses on the picture and opens the automap above it.
+   Elsewhere (menus, title, intermission) a tap moves up or down or selects. */
 static struct {
     int raw_x, raw_y, contact; /* as reported since the last SYN_REPORT */
-    int down, x0, y0, x, y, moved, game;
+    int down, x0, y0, x, y, moved, game, firing;
     uint64_t t0;
     unsigned char walking; /* KEY_UPARROW or KEY_DOWNARROW while held, else 0 */
 } touch;
@@ -314,10 +330,8 @@ static void touch_tap(void)
     if (touch.game) {
         if (touch.y0 < VIEW_Y)
             tap(KEY_TAB);
-        else if (touch.y0 >= VIEW_Y + DOOMGENERIC_RESY)
+        else /* the picture: doors, switches, and a respawn after death */
             tap(KEY_USE);
-        else
-            tap(KEY_FIRE);
     } else if (menuactive && touch.y0 < MENU_UP_BELOW) {
         tap(KEY_UPARROW);
     } else if (menuactive && touch.y0 >= MENU_DOWN_FROM) {
@@ -339,9 +353,17 @@ static void touch_frame(void)
         touch.t0 = now_ms();
         touch.moved = 0;
         touch.game = in_game();
+        touch.firing = touch.game && y >= VIEW_Y + DOOMGENERIC_RESY;
+        if (touch.firing) {
+            printf("disc: fire %d,%d\n", x, y);
+            cancel_release(KEY_FIRE);
+            push(1, KEY_FIRE);
+        }
     } else if (touch.contact) {
         touch.x = x;
         touch.y = y;
+        if (touch.firing)
+            return;
         if (abs(x - touch.x0) > TOUCH_SLOP || abs(y - touch.y0) > TOUCH_SLOP)
             touch.moved = 1;
         if (touch.game && in_game()) {
@@ -350,6 +372,11 @@ static void touch_frame(void)
         }
     } else if (touch.down) {
         touch.down = 0;
+        if (touch.firing) { /* a short touch still fires once: Doom must see it for a tic */
+            touch.firing = 0;
+            release_at(KEY_FIRE, touch.t0 + TAP_HOLD_MS);
+            return;
+        }
         walk(0);
         if (!touch.moved && now_ms() - touch.t0 < TOUCH_TAP_MS)
             touch_tap();
@@ -375,7 +402,7 @@ static void touch_event(const struct event32 *e)
    turn is 640). Gentle near the anchor, quick at the edge: 30 px is 16, 100 px 116. */
 static void post_turn(void)
 {
-    if (!touch.down || !touch.game || !in_game())
+    if (!touch.down || !touch.game || touch.firing || !in_game())
         return;
     int dx = touch.x - touch.x0;
     int d = abs(dx) - TURN_DEAD;

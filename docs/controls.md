@@ -23,12 +23,17 @@ arrives in real time.
 One finger. A touch shorter than 400 ms that stays within 10 px is a tap.
 
 **In the game** (a level, no menu, not the title's demo):
-- **A drag is a stick** anchored where it began.
+- **Below the picture (y ≥ 280) a touch fires,** from the moment it lands until it lifts: hold
+  for continuous fire. A short touch still fires once (the release waits 80 ms, so Doom sees
+  it). Moving that finger does nothing.
+- **On the picture and above it, a drag is a stick** anchored where it began.
   - Vertical: past 12 px it walks forward (up) or back (down).
   - Horizontal: past 6 px it turns, gently near the anchor and quickly at the edge. It is
     posted as Doom's mouse turn: 16 per tic at 30 px and 116 at 100 px, where a key turn is 80.
-- **A tap** fires in the picture, toggles the automap above it, and uses below it (doors,
-  switches).
+- **A tap** uses on the picture (doors, switches; after death, a new start) and toggles the
+  automap above it.
+- The panel takes one finger, so fire and turn by touch cannot go together: Play hold fires
+  while a drag turns.
 
 **Elsewhere:**
 - **In a menu:** a tap above y = 140 moves up, from y = 220 moves down, and between them
@@ -43,10 +48,24 @@ are set in code:
 - **Always run:** `joybspeed = 29`, the vanilla way.
 - **Next weapon:** bound to `]`, which only the app sends.
 
+## Save and load
+
+Through Doom's own menu (Power opens it): **Save Game**, then Play three times — open the
+slots, pick one (Play's `y` becomes the slot's name, "Y"), and save ("game saved."). Saving
+over a slot again adds a `Y` to its name. **Load Game**, then Play twice. The saves live in
+the app's own `.savegame/` folder, so each game keeps its own. No key gesture for them, by the
+owner's choice (2026-12-19).
+
 ## Checked
 
-In the emulator on 2026-12-19 (stock V2.73 guest, emulator `97a070c`), each confirmed by a
-shot and by `doom.log`:
+In the emulator on 2026-12-19 (stock V2.73 guest, emulator `18a3473`), the layout above, each
+confirmed by a shot and by `doom.log`: a short touch below the picture fired once (ammo
+50 → 49); a 2 s hold there fired five times (49 → 44); a tap on the picture was a use; a drag
+up walked forward; Save Game with three Plays wrote slot "Y" ("game saved."), and Load Game
+with two brought the ammo back from 42 to 44.
+
+Earlier the same day (emulator `97a070c`, the first layout, where a tap on the picture fired
+and below it used):
 - three taps from the title to E1M1;
 - a drag up walked forward;
 - a drag right turned;
@@ -61,5 +80,6 @@ On the player, gesture timing and the thresholds above are still to be tuned
 ## Notes from the player
 
 - 2026-12-19, the owner, after the first game: firing by a tap **in the bottom area**, not on
-  the game's picture, would be more convenient. Not changed yet, by the owner's choice; it
-  belongs with step 7's tuning.
+  the game's picture, would be more convenient. Done the same day: the bottom band fires and a
+  tap on the picture uses.
+- 2026-12-19, the owner: save and load through the menu are enough for now; no key gestures.

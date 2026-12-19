@@ -38,9 +38,9 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 | 2026-12-19 | OPL music (Chocolate Doom 3.1.1's player, Nuked OPL3) and our icon | qemu-user, then the player | music in the WAV with the effects ([audio.md](audio.md#checks-so-far)); the icon is ours (`tools/icon/make_icon.py`), 180×180 RGBA, 13 KB. Awaiting the player |
 | 2026-12-19 | One app per game: Freedoom, Doom, Doom II (and Plutonia, TNT, the shareware Doom when their WADs are there) | qemu-user | the owner's The Ultimate Doom 1.9 and Doom II 1.9 WADs (in `wad/`, ignored by git): each title demo played 24 s with music and effects in the WAV, picture right, clean SIGTERM exit |
 | 2026-12-19 | **Doom and Doom II with music on the player** (`c47a365`) | the owner's player, V2.73 | both work, music included, per the owner. `doom.log`, about 2 min each: "The Ultimate DOOM" and "DOOM 2: Hell on Earth"; OPL driver 'disc'; 35.0 fps, one frame per tic; the mixer 30% of one core, the whole process 41–44%; no underruns; menu Quit closed the audio ("disc: exit") |
+| 2026-12-19 | Touch: fire below the picture (held = continuous), use on it; save and load through the menu | stock V2.73 guest, emulator `18a3473` | fire once and five times, use, walk; "game saved." and a load that restored the ammo ([controls.md](controls.md#checked)). The icon shows on the player's home screen (the owner) |
 
-**Next:** step 7's timedemo, and the controls from the owner's notes
-([controls.md](controls.md#notes-from-the-player)).
+**Next:** the new touch layout on the player, then step 7's timedemo and tuning.
 
 ## Steps
 
@@ -96,7 +96,7 @@ Each step ends with a check; record the result in the table above.
    gestures. Then tune the mapping.
 
 After the MVP: sound ([audio.md](audio.md): effects work on the player; OPL music is written),
-the icon (written), save and load (Vol+/Vol− double), and Freedoom's other maps.
+the icon (on the player), save and load (through the menu), and Freedoom's other maps.
 
 ## On the player
 
