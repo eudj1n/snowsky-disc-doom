@@ -59,6 +59,7 @@ played yet. The reasoning behind this design is in [feasibility §7](feasibility
 | 2026-12-19 | **`tonetest` on the player, `managed`** | heard as written, per the owner: 1 kHz left, then right, then 500 Hz in both. `FIIO_APP_AUDIO_MODE=managed`; hw_params 48000 Hz, 2 ch, period 1920, buffer 3840; each 1 s part took 1.000 s; closed cleanly |
 | 2026-12-19 | **`tonetest-self` on the player, `self`** | the same sound. `FIIO_APP_AUDIO_MODE` unset; `LO3_MUX` (numid 20) set to `LI11`; the 14 DAC ioctls passed ("DACs ready: 48 kHz, 32-bit, attenuation 72"); the same timings; closed cleanly |
 | 2026-12-19 | Doom's mixer and frame statistics, 30 s title demo with `-wavout` (qemu-user) | a line from each every 10 s; up to 8 channels at once; the mix as before (peak −8.0 dBFS). Host figures only: the player's are what count |
+| 2026-12-19 | **Doom with sound on the player** (`self`, gain 50, attenuation 72) | works, per the owner. The mixer took 0.3–0.7% of one core, up to 8 channels; the whole game 12–16% at 35 fps; no underruns; menu Quit closed the audio cleanly |
 
 Listen to the mix: `scripts/smoke.sh <qemu checkout> -- -iwad /doom/wad/freedoom1.wad -mb 16
 -wavout /out/doom.wav` with `TERM_AFTER=25`. Then open `work/smoke/doom.wav`, or print its levels
@@ -96,10 +97,9 @@ steps, default 72; lower is louder) to `doom.args`.
 
 ## Next
 
-1. **Doom with sound on the player,** with the statistics above.
-2. **Music:** Chocolate Doom's `i_oplmusic.c` and `opl/` (DBOPL, GPL-2+) with the WAD's
-   `GENMIDI`, rendered into the same mixer. This comes after the frame and mixer statistics
-   and a timedemo have been measured on the player.
-3. **Lower latency:** smaller periods, if the driver accepts them.
-4. **The emulator:** a static app gets no sound there, and a `managed` app does not start
+1. **Music:** Chocolate Doom's `i_oplmusic.c` and `opl/` (DBOPL, GPL-2+) with the WAD's
+   `GENMIDI`, rendered into the same mixer. The player has room for it: Doom with effects
+   uses about 15% of one core.
+2. **Lower latency:** smaller periods, if the driver accepts them.
+3. **The emulator:** a static app gets no sound there, and a `managed` app does not start
    without `/dev/snd/controlC0`. Modelling both would belong in snowsky-disc-qemu.

@@ -28,13 +28,15 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 | 2026-12-19 | **`fbtest` on the player** | the owner's player, V2.73 | works, per the owner. `fbtest.log`: fb0 360×360, virtual 360×1080, 32 bpp, red at bit 16; `x2000_key` and `cst816t` found; taps and drags logged at the expected flipped coordinates; Play double ended it |
 | 2026-12-19 | **`tonetest` on the player**, `managed` and `self` | the same player | both sound as written ([audio.md](audio.md#checks-so-far)) |
 | 2026-12-19 | One frame per tic; frame and mixer statistics in `doom.log` every 10 s | qemu-user | the title demo drew 700 frames for 350 tics, every tic twice (doomgeneric's `TryRunTics` returns before running the tic it has just built); `main()` now starts each frame in a new tic period: 350 frames for 350 tics. `-timedemo` is unchanged |
+| 2026-12-19 | **Step 6: Doom with sound on the player** (`058a957`, `self`) | the owner's player, V2.73 | works, per the owner. `doom.log`, about 2.5 min: the route and DACs prepared; 35.0 fps with 350 frames for 350 tics in every 10 s; the whole process 12–16% of one core; the mixer 0.3–0.7%, up to 8 channels in the title demo and 1–2 in play; no underruns. Keys and touch logged (the bottom band, taps to fire). Menu Quit closed the audio and exited ("disc: exit"). Power hold is not in this log |
 
 ![E1M1 in the emulator](images/doom-e1m1.png) ![The main menu, Quit Game next](images/doom-menu.png)
 
 *Freedoom Phase 1 in the emulator, launched by stock. Freedoom is © the Freedoom contributors
 (BSD-3-Clause, `wad/FREEDOOM-COPYING.txt` after `scripts/fetch-freedoom.sh`).*
 
-**Next: step 6, on the player** (the owner), now with sound.
+**Next:** step 7's timedemo on the player, and the owner's notes on the controls; then music,
+since the player has plenty of CPU to spare.
 
 ## Steps
 
@@ -90,7 +92,7 @@ Each step ends with a check; record the result in the table above.
    gestures. Then tune the mapping.
 
 After the MVP: sound ([audio.md](audio.md): effects are written, and both audio modes work on
-the player with `tonetest`; Doom with sound is next, then OPL music), our own icon, save and
+the player with `tonetest` and in Doom; OPL music is next), our own icon, save and
 load (Vol+/Vol− double), and Freedoom's other maps.
 
 ## On the player
