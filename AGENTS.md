@@ -95,6 +95,11 @@ Verified unless marked otherwise; sources are in [docs/feasibility.md](docs/feas
 - doomgeneric compiles out three things under `ORIGCODE`: the `@file` response loader (so
   `main()` reads `doom.args` itself), loading and saving the configuration (`m_config.c`), and
   `I_Quit`'s own `exit(0)`. Its exit functions still run, and `D_Endoom` exits 0 among them.
+- Sound ([docs/audio.md](docs/audio.md)): `src/disc_audio.c` is the output (raw ALSA ioctls to
+  `hw:0,3`, or a WAV file with `-wavout`), `src/i_sound_disc.c` doomgeneric's module (a mixer
+  thread), `tools/tonetest` the player check. Rules: no `STATUS`/`SYNC_PTR` ioctls (time64
+  layouts); after an underrun reopen the PCM, never restart it on the same handle; close the
+  PCM before the DAC; integer arithmetic only. `scripts/wavstat.py` prints a WAV's levels.
 - `scripts/guest.py` drives a stock V2.73 guest (`up`, `power`, `card`, `launch`, `key`, `term`,
   `tap`, `shot`, `read`, `log`, `view`, `down`); `scripts/smoke.sh` runs `doom` headless under
   qemu-user, with no guest. It needs a clean snowsky-disc-qemu checkout at or

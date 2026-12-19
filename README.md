@@ -49,13 +49,14 @@ owner's go-ahead ([plan](docs/plan.md#on-the-player)).
 
 | Path | What |
 |---|---|
-| `src/` | Doom's DISC platform code (`DG_*`): framebuffer, keys, timing, `doom.args`, `doom.log` |
+| `src/` | Doom's DISC platform code (`DG_*`): framebuffer, keys, touch, timing, `doom.args`, `doom.log`; the audio output and sound module ([sound](docs/audio.md)) |
 | `tools/fbtest/` | The pipeline check app, and the reference for the platform code |
+| `tools/tonetest/` | The audio check app: left, right and both, in `managed` and `self` mode |
 | `third_party/doomgeneric/` | doomgeneric at `e257a09`, as upstream has it |
 | `app/` | The app folders' manifests and arguments (`make card` adds the programs and WADs) |
 | `toolchain/` | The player's static soft-float toolchain (musl, GCC 11.2.1, pinned) |
-| `scripts/` | `toolchain.sh`, `guest.py` (emulator), `smoke.sh` (qemu-user), `fetch-freedoom.sh`, `check-binary.sh` |
-| `docs/` | [plan](docs/plan.md), [controls](docs/controls.md), [emulator](docs/emulator.md), [feasibility](docs/feasibility.md) |
+| `scripts/` | `toolchain.sh`, `guest.py` (emulator), `smoke.sh` (qemu-user), `wavstat.py` (WAV levels), `fetch-freedoom.sh`, `check-binary.sh` |
+| `docs/` | [plan](docs/plan.md), [controls](docs/controls.md), [sound](docs/audio.md), [emulator](docs/emulator.md), [feasibility](docs/feasibility.md) |
 
 ## Licences
 

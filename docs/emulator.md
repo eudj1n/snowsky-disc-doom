@@ -84,7 +84,9 @@ app exited (0)" and stock's home screen.
 From [feasibility §10](feasibility.md#10-testing-before-a-player-q8):
 - **vsync:** a static program gets no timestamp from `FBIO_WAITFORVSYNC`, so use pan-only
   flips.
-- **Audio:** a static program has none.
+- **Audio:** a static program has none: there is no `/dev/snd`, so `tonetest` fails and Doom
+  plays silent. A `managed` launch fails before the app ("Third-party audio: cannot open x2000
+  mixer", exit 1); `guest.py launch` uses `self` unless told otherwise.
 - **Power hold:** the viewer turns it into a guest power-off; use `guest.py power-hold <exe>`.
   Its real timing (the hold threshold, then about 1 s to SIGKILL) shows only on a player.
 - **Backlight:** `/sys/class/backlight` is not stubbed.

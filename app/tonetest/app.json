@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "name": "tonetest",
+  "executable": "tonetest",
+  "audio_mode": "managed",
+  "power_manage": "y",
+  "long_press_exit": "y"
+}

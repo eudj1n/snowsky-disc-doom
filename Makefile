@@ -1,5 +1,5 @@
 # DISC Doom: built inside the player's toolchain image.
-#   scripts/toolchain.sh make            fbtest and doom (doom adds the platform code in src/)
+#   scripts/toolchain.sh make            fbtest, tonetest and doom (doom adds the platform code in src/)
 #   scripts/toolchain.sh make engine     compile the engine alone (a toolchain check)
 #   scripts/toolchain.sh make check      the ABI checks of every built program
 #   make card                            on the host: assemble dist/card/ from the builds and app/
@@ -29,21 +29,31 @@ PLATFORM_OBJ := $(PLATFORM_SRC:src/%.c=$(OUT)/src/%.o)
 # soft float, and the toolchain's libc is legacy-NaN (docs/feasibility.md section 4).
 ARCH    := -march=mips32r2 -msoft-float
 CFLAGS  := -O2 $(ARCH) -ffunction-sections -fdata-sections
-DOOM    := -DNORMALUNIX -DLINUX -D_DEFAULT_SOURCE -DDOOMGENERIC_RESX=320 -DDOOMGENERIC_RESY=200
+# FEATURE_SOUND: our sound module (src/i_sound_disc.c); src/sdl has the empty SDL_mixer.h that
+# doomgeneric's i_sound.c includes with it.
+DOOM    := -DNORMALUNIX -DLINUX -D_DEFAULT_SOURCE -DDOOMGENERIC_RESX=320 -DDOOMGENERIC_RESY=200 \
+  -DFEATURE_SOUND -Isrc/sdl
 LDFLAGS := -static -Wl,--gc-sections -s
 
-.PHONY: all engine doom fbtest check card clean
-all: fbtest doom
+# Every object depends on the flags it was built with: a change rebuilds them.
+FLAGS := $(OUT)/.flags
+ifdef CROSS
+$(shell mkdir -p $(OUT); echo '$(CC) $(CFLAGS) $(DOOM)' | cmp -s - $(FLAGS) || echo '$(CC) $(CFLAGS) $(DOOM)' > $(FLAGS))
+endif
+
+.PHONY: all engine doom fbtest tonetest check card clean
+all: fbtest tonetest doom
 engine: $(ENGINE_OBJ)
 doom: $(OUT)/doom
 fbtest: $(OUT)/fbtest
+tonetest: $(OUT)/tonetest
 
 # The engine as upstream wrote it: -fcommon for its old tentative definitions, warnings off.
-$(OUT)/engine/%.o: $(ENGINE)/%.c
+$(OUT)/engine/%.o: $(ENGINE)/%.c $(FLAGS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -fcommon -w $(DOOM) -c $< -o $@
 
-$(OUT)/src/%.o: src/%.c
+$(OUT)/src/%.o: src/%.c src/disc_audio.h $(FLAGS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -fcommon -Wall -Wextra $(DOOM) -I$(ENGINE) -c $< -o $@
 
@@ -55,8 +65,11 @@ $(OUT)/fbtest: tools/fbtest/fbtest.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Wall -Wextra $(LDFLAGS) $< -o $@
 
+$(OUT)/tonetest: tools/tonetest/tonetest.c $(OUT)/src/disc_audio.o
+	$(CC) $(CFLAGS) -Wall -Wextra -Isrc $(LDFLAGS) $^ -lm -o $@
+
 check:
-	scripts/check-binary.sh $(wildcard $(OUT)/doom $(OUT)/fbtest)
+	scripts/check-binary.sh $(wildcard $(OUT)/doom $(OUT)/fbtest $(OUT)/tonetest)
 
 # The card's content, as it goes to the microSD root: apps/<name>/ with app.json beside the
 # program. WADs come from wad/ (scripts/fetch-freedoom.sh, or your own copy); none is committed.
@@ -65,6 +78,8 @@ card:
 	mkdir -p dist/card/apps
 	cp -R app/fbtest dist/card/apps/fbtest
 	test ! -f $(OUT)/fbtest || cp $(OUT)/fbtest dist/card/apps/fbtest/fbtest
+	for t in tonetest tonetest-self; do cp -R app/$$t dist/card/apps/$$t; \
+	  test ! -f $(OUT)/tonetest || cp $(OUT)/tonetest dist/card/apps/$$t/tonetest; done
 	cp -R app/doom dist/card/apps/doom
 	test ! -f $(OUT)/doom || cp $(OUT)/doom dist/card/apps/doom/doom
 	for f in wad/*.wad wad/FREEDOOM-COPYING.txt; do test ! -f "$$f" || cp "$$f" dist/card/apps/doom/; done

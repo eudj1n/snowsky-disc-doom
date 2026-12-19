@@ -87,8 +87,9 @@ Each step ends with a check; record the result in the table above.
 7. **Measure on the player:** `-timedemo demo1` (fps), `VmRSS` at exit, and the timing of key
    gestures. Then tune the mapping.
 
-After the MVP: sound effects at 48 kHz (`self` audio), OPL music, our own icon, save and load
-(Vol+/Vol− double), and Freedoom's other maps.
+After the MVP: sound ([audio.md](audio.md): effects are mixed and checked on a host;
+`tonetest` is next on the player, then `self` mode's DAC and OPL music), our own icon, save and
+load (Vol+/Vol− double), and Freedoom's other maps.
 
 ## On the player
 
@@ -103,3 +104,6 @@ settles three questions:
 - whether `power_manage` and `long_press_exit` work as `y` (Power hold should end it).
 
 The emulator now models the last one too, but only the player shows the real hold timing.
+
+**Then `tonetest`, for sound** ([audio.md](audio.md#on-the-player-the-owner)): `apps/tonetest`
+(`managed`) first, then `apps/tonetest-self`.
