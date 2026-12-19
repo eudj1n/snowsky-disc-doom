@@ -23,6 +23,8 @@
 #include <unistd.h>
 
 #include "d_event.h"
+#include "d_loop.h"
+#include "i_timer.h"
 #include "doomgeneric.h"
 #include "doomkeys.h"
 #include "doomstat.h"
@@ -82,11 +84,16 @@ static unsigned head, tail;
 static struct { uint64_t due; unsigned char key; } later[QUEUE];
 static unsigned later_count;
 
-static uint64_t now_ms(void)
+static uint64_t clock_ms(clockid_t clock)
 {
     struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
+    clock_gettime(clock, &t);
     return (uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+static uint64_t now_ms(void)
+{
+    return clock_ms(CLOCK_MONOTONIC);
 }
 
 static void push(int pressed, unsigned char key)
@@ -171,9 +178,37 @@ void DG_Init(void)
     touch_fd = open_input("/dev/input/event1");
 }
 
+/* Every STATS_MS: frames shown, game tics run and the process's CPU time, all threads
+   (100% = one core). */
+#define STATS_MS 10000
+static void frame_stats(void)
+{
+    static unsigned frames;
+    static int tics_since;
+    static uint64_t since, cpu_since;
+    uint64_t now = now_ms(), cpu = clock_ms(CLOCK_PROCESS_CPUTIME_ID);
+    if (!since) {
+        since = now;
+        cpu_since = cpu;
+        tics_since = gametic;
+        return;
+    }
+    frames++;
+    if (now - since < STATS_MS)
+        return;
+    unsigned wall = now - since, fps10 = frames * 10000u / wall, cpu100 = (cpu - cpu_since) * 100 / wall;
+    printf("disc: %u frames, %d tics in %u ms: %u.%u fps, cpu %u%%\n", frames, gametic - tics_since, wall,
+           fps10 / 10, fps10 % 10, cpu100);
+    frames = 0;
+    since = now;
+    cpu_since = cpu;
+    tics_since = gametic;
+}
+
 /* The picture's rows into the page not shown, rotated 180 degrees, then pan to it. */
 void DG_DrawFrame(void)
 {
+    frame_stats();
     page ^= 1;
     uint8_t *base = fbmem + (size_t)page * var.yres * fix.line_length;
     for (int y = 0; y < DOOMGENERIC_RESY; y++) {
@@ -420,6 +455,22 @@ static char **with_args_file(int *argc, char **argv)
     return args;
 }
 
+/* doomgeneric's TryRunTics (an older Chocolate Doom) checks the clock right after its wait
+   loop has built the next tic, and returns without running it: each tic took two frames, the
+   first drawing the old picture again. A frame that starts in a new tic period finds the tic
+   ready and skips that loop, so each tic is drawn once, as in vanilla Doom. -timedemo
+   (singletics) still runs as fast as it can. */
+static void wait_for_tic(void)
+{
+    static int last = -1;
+    int now;
+    if (singletics)
+        return;
+    while ((now = I_GetTime()) == last && !terminate)
+        DG_SleepMs(1);
+    last = now;
+}
+
 int main(int argc, char **argv)
 {
     int log = open("doom.log", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
@@ -439,6 +490,8 @@ int main(int argc, char **argv)
     signal(SIGINT, on_term);
 
     doomgeneric_Create(argc, argv);
-    for (;;)
+    for (;;) {
+        wait_for_tic();
         doomgeneric_Tick();
+    }
 }

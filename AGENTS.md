@@ -95,6 +95,10 @@ Verified unless marked otherwise; sources are in [docs/feasibility.md](docs/feas
 - doomgeneric compiles out three things under `ORIGCODE`: the `@file` response loader (so
   `main()` reads `doom.args` itself), loading and saving the configuration (`m_config.c`), and
   `I_Quit`'s own `exit(0)`. Its exit functions still run, and `D_Endoom` exits 0 among them.
+- doomgeneric's `TryRunTics` (an older Chocolate Doom) returns before running the tic its wait
+  loop has just built, which drew every tic twice. `main()` therefore starts each
+  `doomgeneric_Tick()` in a new tic period (`wait_for_tic`, skipped for `-timedemo`); keep it.
+  `doom.log` gets frame, tic and CPU figures every 10 s, and the mixer's CPU share.
 - Sound ([docs/audio.md](docs/audio.md)): `src/disc_audio.c` is the output (raw ALSA ioctls to
   `hw:0,3`, or a WAV file with `-wavout`), `src/i_sound_disc.c` doomgeneric's module (a mixer
   thread), `tools/tonetest` the player check. Rules: no `STATUS`/`SYNC_PTR` ioctls (time64

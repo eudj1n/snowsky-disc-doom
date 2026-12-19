@@ -55,7 +55,10 @@ played yet. The reasoning behind this design is in [feasibility §7](feasibility
 | 2026-12-19 | `tonetest out.wav` under qemu-user | the parts in order and on the right channels; −18 dBFS peak (sine RMS −21 dB); 5.5 s of audio in 5.5 s |
 | 2026-12-19 | Doom's title demo, 25 s, `-wavout` (`scripts/smoke.sh`) | effects from about 6 s, panned left and right; peak −7.9 dBFS at gain 50; SIGTERM closed the file cleanly |
 | 2026-12-19 | Emulator (stock V2.73 guest, `18a3473`) | no `/dev/snd` for a static app: `tonetest` red, exit 1; Doom plays silent. A `managed` launch fails before the app: the supervisor "cannot open x2000 mixer" |
-| 2026-12-19 | `self` preparation without devices (qemu-user) | stops at `/dev/snd/controlC0` and reports it; `managed` goes straight to the PCM. The ioctl numbers match stock's at compile time. The sequence itself has run only on paper so far |
+| 2026-12-19 | `self` preparation without devices (qemu-user) | stops at `/dev/snd/controlC0` and reports it; `managed` goes straight to the PCM. The ioctl numbers match stock's at compile time |
+| 2026-12-19 | **`tonetest` on the player, `managed`** | heard as written, per the owner: 1 kHz left, then right, then 500 Hz in both. `FIIO_APP_AUDIO_MODE=managed`; hw_params 48000 Hz, 2 ch, period 1920, buffer 3840; each 1 s part took 1.000 s; closed cleanly |
+| 2026-12-19 | **`tonetest-self` on the player, `self`** | the same sound. `FIIO_APP_AUDIO_MODE` unset; `LO3_MUX` (numid 20) set to `LI11`; the 14 DAC ioctls passed ("DACs ready: 48 kHz, 32-bit, attenuation 72"); the same timings; closed cleanly |
+| 2026-12-19 | Doom's mixer and frame statistics, 30 s title demo with `-wavout` (qemu-user) | a line from each every 10 s; up to 8 channels at once; the mix as before (peak −8.0 dBFS). Host figures only: the player's are what count |
 
 Listen to the mix: `scripts/smoke.sh <qemu checkout> -- -iwad /doom/wad/freedoom1.wad -mb 16
 -wavout /out/doom.wav` with `TERM_AFTER=25`. Then open `work/smoke/doom.wav`, or print its levels
@@ -78,15 +81,25 @@ What to report:
 - the screen's colours;
 - both `tonetest.log` files, read over USB storage.
 
-Doom's `app.json` is `self`: if the preparation fails, the game still starts, silent, whereas
-a `managed` app does not start at all. The player's results will show whether that holds.
+Both modes work on the player (above). Doom's `app.json` stays `self`: if the preparation ever
+fails, the game still starts, silent, whereas a `managed` app does not start at all.
+
+**Doom with sound.** Every 10 s `doom.log` gets two lines:
+- `sound: mixer cpu X%, up to N channels`: the mixer thread's CPU time against the audio it
+  wrote, and the most channels that played at once;
+- `disc: F frames, T tics in W ms: X fps, cpu Y%`: frames shown, game tics run, and the whole
+  process's CPU time (all threads; 100% is one core).
+
+`audio: WRITEI_FRAMES: Broken pipe` means an underrun; the mixer reopens the PCM and goes on.
+To change the loudness, add `-sfxgain <percent>` (default 50) or `-dacatt <0..255>` (half-dB
+steps, default 72; lower is louder) to `doom.args`.
 
 ## Next
 
-1. **`tonetest` on the player,** in both modes; then Doom with sound.
+1. **Doom with sound on the player,** with the statistics above.
 2. **Music:** Chocolate Doom's `i_oplmusic.c` and `opl/` (DBOPL, GPL-2+) with the WAD's
-   `GENMIDI`, rendered into the same mixer. This comes after a timedemo and the mixer's CPU
-   have been measured on the player.
+   `GENMIDI`, rendered into the same mixer. This comes after the frame and mixer statistics
+   and a timedemo have been measured on the player.
 3. **Lower latency:** smaller periods, if the driver accepts them.
 4. **The emulator:** a static app gets no sound there, and a `managed` app does not start
    without `/dev/snd/controlC0`. Modelling both would belong in snowsky-disc-qemu.

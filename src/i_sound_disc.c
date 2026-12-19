@@ -28,6 +28,7 @@
 
 #define CHANNELS 16 /* Doom asks for snd_channels (8) */
 #define FULL (1 << 23) /* one channel at full volume, before the shift to S32 */
+#define STATS_PERIODS 250 /* 10 s of output between mixer stats lines */
 
 /* i_sound.c binds these when FEATURE_SOUND is set (they belong to SDL's module). */
 int use_libsamplerate = 0;
@@ -54,8 +55,10 @@ static int use_prefix, gain = 50, attenuation = -1;
 static int32_t mix_buffer[2 * DISC_AUDIO_PERIOD];
 static int32_t accumulator[2 * DISC_AUDIO_PERIOD];
 
-static void mix(unsigned frames)
+/* Returns how many channels played in this period. */
+static unsigned mix(unsigned frames)
 {
+    unsigned active = 0;
     memset(accumulator, 0, sizeof(int32_t) * 2 * frames);
     pthread_mutex_lock(&lock);
     for (int c = 0; c < CHANNELS; c++) {
@@ -63,6 +66,7 @@ static void mix(unsigned frames)
         const struct sample *s = ch->sample;
         if (!s)
             continue;
+        active++;
         int32_t *acc = accumulator;
         for (unsigned f = 0; f < frames; f++, acc += 2) {
             uint32_t i = ch->position >> 16;
@@ -83,6 +87,14 @@ static void mix(unsigned frames)
         v = v > FULL - 1 ? FULL - 1 : v < -FULL ? -FULL : v;
         mix_buffer[i] = v * 256;
     }
+    return active;
+}
+
+static uint64_t thread_cpu_us(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+    return (uint64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
 }
 
 static void *mixer_thread(void *unused)
@@ -93,11 +105,21 @@ static void *mixer_thread(void *unused)
     sigaddset(&signals, SIGTERM);
     sigaddset(&signals, SIGINT);
     pthread_sigmask(SIG_BLOCK, &signals, NULL); /* the game thread takes them */
+    unsigned periods = 0, busiest = 0;
+    uint64_t cpu_since = thread_cpu_us();
     while (running) {
-        mix(DISC_AUDIO_PERIOD);
+        unsigned active = mix(DISC_AUDIO_PERIOD);
+        busiest = active > busiest ? active : busiest;
         if (disc_audio_write(output, mix_buffer, DISC_AUDIO_PERIOD) < 0) {
             printf("sound: the output failed; effects stop\n");
             break;
+        }
+        if (++periods == STATS_PERIODS) { /* this thread's CPU time against the audio played */
+            uint64_t cpu = thread_cpu_us();
+            unsigned permille = (cpu - cpu_since) * 1000 / (STATS_PERIODS * 1000000ull * DISC_AUDIO_PERIOD / DISC_AUDIO_RATE);
+            printf("sound: mixer cpu %u.%u%%, up to %u channels\n", permille / 10, permille % 10, busiest);
+            periods = busiest = 0;
+            cpu_since = cpu;
         }
     }
     finished = 1;

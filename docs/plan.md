@@ -23,16 +23,18 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 | 2026-12-19 | Step 5: menu Quit, SIGTERM (`guest.py term doom`) | the same guest | both: "disc: exit" in `doom.log`, "Third-party app exited (0)", stock home screen back |
 | 2026-12-19 | Step 5: a crash (SIGSEGV to `doom` mid-game) | the same guest | "Third-party app exited (139)"; stock's UI and player back on the home screen |
 
+| 2026-12-19 | Step 4: touch stick, taps, bands; always-run; next weapon on Play double | the same guest | taps from the title to E1M1; drags walked and turned; a tap fired; the automap and the menu answered to the bands ([controls.md](controls.md#checked)). Use was sent with no door in front |
+| 2026-12-19 | Doom with `power_manage y`, `long_press_exit y`; Power hold | stock V2.73 guest, emulator `17834fc` (merged as `18a3473`, #88) | played; charging off; `guest.py power-hold doom` returned to stock through Doom's SIGTERM exit (status 0) ([emulator.md](emulator.md#gaps)) |
+| 2026-12-19 | **`fbtest` on the player** | the owner's player, V2.73 | works, per the owner. `fbtest.log`: fb0 360×360, virtual 360×1080, 32 bpp, red at bit 16; `x2000_key` and `cst816t` found; taps and drags logged at the expected flipped coordinates; Play double ended it |
+| 2026-12-19 | **`tonetest` on the player**, `managed` and `self` | the same player | both sound as written ([audio.md](audio.md#checks-so-far)) |
+| 2026-12-19 | One frame per tic; frame and mixer statistics in `doom.log` every 10 s | qemu-user | the title demo drew 700 frames for 350 tics, every tic twice (doomgeneric's `TryRunTics` returns before running the tic it has just built); `main()` now starts each frame in a new tic period: 350 frames for 350 tics. `-timedemo` is unchanged |
+
 ![E1M1 in the emulator](images/doom-e1m1.png) ![The main menu, Quit Game next](images/doom-menu.png)
 
 *Freedoom Phase 1 in the emulator, launched by stock. Freedoom is © the Freedoom contributors
 (BSD-3-Clause, `wad/FREEDOOM-COPYING.txt` after `scripts/fetch-freedoom.sh`).*
 
-| 2026-12-19 | Step 4: touch stick, taps, bands; always-run; next weapon on Play double | the same guest | taps from the title to E1M1; drags walked and turned; a tap fired; the automap and the menu answered to the bands ([controls.md](controls.md#checked)). Use was sent with no door in front |
-
-| 2026-12-19 | Doom with `power_manage y`, `long_press_exit y`; Power hold | stock V2.73 guest, emulator `17834fc` (merged as `18a3473`, #88) | played; charging off; `guest.py power-hold doom` returned to stock through Doom's SIGTERM exit (status 0) ([emulator.md](emulator.md#gaps)) |
-
-**Next: step 6, on the player** (the owner).
+**Next: step 6, on the player** (the owner), now with sound.
 
 ## Steps
 
@@ -87,8 +89,8 @@ Each step ends with a check; record the result in the table above.
 7. **Measure on the player:** `-timedemo demo1` (fps), `VmRSS` at exit, and the timing of key
    gestures. Then tune the mapping.
 
-After the MVP: sound ([audio.md](audio.md): effects and both audio modes are written and
-checked on a host; `tonetest` is next on the player, then OPL music), our own icon, save and
+After the MVP: sound ([audio.md](audio.md): effects are written, and both audio modes work on
+the player with `tonetest`; Doom with sound is next, then OPL music), our own icon, save and
 load (Vol+/Vol− double), and Freedoom's other maps.
 
 ## On the player
