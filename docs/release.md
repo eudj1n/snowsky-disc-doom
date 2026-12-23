@@ -61,8 +61,13 @@ The CI workflow runs the same on every push to `main` and every pull request.
    release with the three files.
 2. The owner reads the draft and publishes it. `pages.yml` then deploys the page, whose builder
    serves that release's program.
+   - **A pre-release** (to try a build on the player first) leaves the page alone, and
+     `releases/latest` still means the last full release. Making it a release later deploys
+     the page from its tag.
 3. A change to the page alone (`site/`, the screenshots, the icon) redeploys on its push to
    `main`, with the latest release's program. Nothing deploys before the first release.
+   - Text that describes an unreleased program goes live with that push. To put the released
+     page back: `gh workflow run pages.yml --ref <tag> -f tag=<tag>` (its files and program).
 
 **Once, in the repository's settings** (the owner): Pages → Source: *GitHub Actions*; then
 Environments → `github-pages` → deployment branches and tags: add the tag rule `v*` beside
@@ -73,6 +78,7 @@ Environments → `github-pages` → deployment branches and tags: add the tag ru
 | Tag | Date | What |
 |---|---|---|
 | `v0.1.0` | 2026-12-19 | The first: Doom, Doom II, Final Doom and Freedoom (Phase 1 and 2) as apps, effects and OPL music, keys and touch, the page and its builder |
+| `v0.1.1` | 2026-12-23 | Pre-release, to try on the player. The [review's](technical-review.md) fixes: long effects end, a failed save keeps the old slot, the log never reaches internal flash. The input core: menu sliders both ways (Vol± held), saves named after the level, held actions released on a change of context ([plan](v0.2.0.md#order)) |
 
 ## Checked
 

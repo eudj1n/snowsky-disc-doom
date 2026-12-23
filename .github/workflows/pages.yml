@@ -1,11 +1,12 @@
 name: Pages
-# The page, with the builder serving the program of a published release: the one just published,
-# or the tag given by hand, or else the latest release. The page's own files come from the ref the
-# workflow runs on: the release's tag, or main. Nothing is deployed before the first release.
+# The page, with the builder serving the program of a full release: the one just released (or a
+# pre-release just made a release), or the tag given by hand, or else the latest release. A
+# pre-release leaves the page alone. The page's own files come from the ref the workflow runs on:
+# the release's tag, or main. Nothing is deployed before the first release.
 # The github-pages environment must allow tags v* as well as main (docs/release.md).
 on:
   release:
-    types: [published]
+    types: [released]
   push:
     branches: [main]
     paths: ['site/**', 'docs/images/**', 'app/icon.png', 'scripts/site.mjs']

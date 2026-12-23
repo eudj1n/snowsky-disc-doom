@@ -1,6 +1,7 @@
 name: Release draft
 # A tag v<major>.<minor>.<patch> builds the release files from the pinned toolchain and leaves a
-# draft release; the owner publishes it, which deploys the page (pages.yml).
+# draft release. The owner publishes it: as a release, which deploys the page (pages.yml), or as
+# a pre-release, which does not until it is made a release.
 on:
   push:
     tags: ['v*']
