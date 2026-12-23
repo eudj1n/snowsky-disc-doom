@@ -94,18 +94,26 @@ check: all
 	scripts/check-binary.sh $(OUT)/doom $(OUT)/fbtest $(OUT)/tonetest
 
 # Host tests: each tests/host/test_*.c includes the source it tests and runs with the
-# sanitizers. HOST_SRC_<name> adds sources to test_<name>; any change in src/ rebuilds them.
+# sanitizers. HOST_OBJ_<name> adds third-party objects to test_<name>, built without warnings;
+# any change in src/ rebuilds the tests.
 HOSTCC      ?= cc
 HOST_OUT    := build/host
-HOST_CFLAGS := -std=gnu11 -O1 -g -Wall -Wextra -fsanitize=address,undefined \
+HOST_CFLAGS := -std=gnu11 -O1 -g -pthread -Wall -Wextra -fsanitize=address,undefined \
   -fno-sanitize-recover=undefined $(DOOM) -Isrc -I$(ENGINE) -I$(CHOCO)/src -I$(CHOCO)/opl
+HOST_OBJ_sound := $(HOST_OUT)/choco/opl/opl.o $(HOST_OUT)/choco/opl/opl_queue.o
+.SECONDARY: $(HOST_OBJ_sound)
 HOST_TESTS  := $(patsubst tests/host/%.c,$(HOST_OUT)/%,$(wildcard tests/host/test_*.c))
 test: $(HOST_TESTS)
 	@for t in $(HOST_TESTS); do $$t || exit 1; done
 
-$(HOST_OUT)/test_%: tests/host/test_%.c tests/host/test.h $(wildcard src/*.c src/*.h) Makefile
+$(HOST_OUT)/choco/%.o: $(CHOCO)/%.c Makefile
 	@mkdir -p $(@D)
-	$(HOSTCC) $(HOST_CFLAGS) $< $(HOST_SRC_$*) -o $@
+	$(HOSTCC) $(HOST_CFLAGS) -w -c $< -o $@
+
+.SECONDEXPANSION:
+$(HOST_OUT)/test_%: tests/host/test_%.c tests/host/test.h $(wildcard src/*.c src/*.h) Makefile $$(HOST_OBJ_$$*)
+	@mkdir -p $(@D)
+	$(HOSTCC) $(HOST_CFLAGS) $< $(HOST_OBJ_$*) -o $@
 
 # The card's content, as it goes to the microSD root: apps/<name>/ with app.json beside the
 # program. WADs come from wad/ (scripts/fetch-freedoom.sh, or your own copy); none is committed.

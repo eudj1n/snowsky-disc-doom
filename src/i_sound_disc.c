@@ -8,6 +8,7 @@
  * Doom's effects are DMX lumps: 8-bit unsigned mono, usually 11025 Hz, with 16 padding bytes
  * at each end. Each channel steps through its sample in 16.16 fixed point with linear
  * interpolation; everything is integer arithmetic, which the soft-float player needs.
+ * If the output fails, the thread goes on as the music's silent clock (mixer_thread).
  *
  * `-wavout <file>` writes the stream to a WAV file instead of the PCM (scripts/smoke.sh).
  * `-sfxgain <0..100>` scales the effects (default 50). `-musicgain <0..400>` scales the music
@@ -25,6 +26,7 @@
 
 #include "disc_audio.h"
 #include "i_sound.h"
+#include "opl.h"
 #include "opl_disc.h"
 #include "m_argv.h"
 #include "w_wad.h"
@@ -47,7 +49,7 @@ struct sample {
 
 struct channel {
     const struct sample *sample;
-    uint32_t position; /* 16.16 */
+    uint64_t position; /* 16.16: 64 bits, as a sample can be longer than 65536 */
     int left, right; /* 0..254 */
 };
 
@@ -55,7 +57,7 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static struct channel channels[CHANNELS];
 static struct disc_audio *output;
 static pthread_t mixer;
-static volatile int running, finished;
+static _Atomic int running, finished; /* the game thread and the mixer thread both read them */
 static int use_prefix, gain = 50, music_gain = MUSIC_GAIN, attenuation = -1;
 static int32_t mix_buffer[2 * DISC_AUDIO_PERIOD];
 static int32_t accumulator[2 * DISC_AUDIO_PERIOD];
@@ -80,12 +82,12 @@ static unsigned mix(unsigned frames)
         active++;
         int32_t *acc = accumulator;
         for (unsigned f = 0; f < frames; f++, acc += 2) {
-            uint32_t i = ch->position >> 16;
+            uint32_t i = (uint32_t)(ch->position >> 16);
             if (i + 1 >= s->length) {
                 ch->sample = NULL;
                 break;
             }
-            int a = (s->data[i] - 128) << 8, b = (s->data[i + 1] - 128) << 8;
+            int a = (s->data[i] - 128) * 256, b = (s->data[i + 1] - 128) * 256;
             int v = a + (((b - a) * (int)((ch->position >> 8) & 0xff)) >> 8);
             acc[0] += v * ch->left;
             acc[1] += v * ch->right;
@@ -126,7 +128,7 @@ static void *mixer_thread(void *unused)
         unsigned active = mix(DISC_AUDIO_PERIOD);
         busiest = active > busiest ? active : busiest;
         if (disc_audio_write(output, mix_buffer, DISC_AUDIO_PERIOD) < 0) {
-            printf("sound: the output failed; effects stop\n");
+            printf("sound: the output failed; effects and music go silent\n");
             break;
         }
         if (++periods == STATS_PERIODS) { /* this thread's CPU time against the audio played */
@@ -136,6 +138,16 @@ static void *mixer_thread(void *unused)
             periods = busiest = 0;
             cpu_since = cpu;
         }
+    }
+    /* No output: the music's clock still runs, silently, so whatever waits for one of its
+       callbacks (OPL_Delay, while the music starts) returns; the effects end at once. */
+    while (running) {
+        pthread_mutex_lock(&lock);
+        for (int c = 0; c < CHANNELS; c++)
+            channels[c].sample = NULL;
+        pthread_mutex_unlock(&lock);
+        disc_opl_tick(DISC_AUDIO_PERIOD);
+        nanosleep(&(struct timespec){0, DISC_AUDIO_PERIOD * 1000000000ll / DISC_AUDIO_RATE}, NULL);
     }
     finished = 1;
     return NULL;
@@ -202,9 +214,11 @@ static boolean Init(boolean use_sfx_prefix)
         printf("sound: no output, no effects\n");
         return false;
     }
+    finished = 0;
     running = 1;
     if (pthread_create(&mixer, NULL, mixer_thread, NULL) != 0) {
         printf("sound: no mixer thread\n");
+        running = 0; /* or the music would wait for it */
         disc_audio_close(output);
         output = NULL;
         return false;
@@ -303,7 +317,10 @@ sound_module_t DG_sound_module = {
 /* ---- music: Chocolate Doom's OPL player, rendered in mix() ---- */
 
 /* doomgeneric calls its music module whether or not Init succeeded, so every entry checks.
-   Chocolate Doom's `music_opl_module` goes by this name here (src/compat/choco3.h). */
+   Chocolate Doom's `music_opl_module` goes by this name here (src/compat/choco3.h).
+   An entry that writes the chip's registers holds OPL_Lock for the whole operation: a
+   register write is two port writes, and the mixer must not render between them. Not Init,
+   whose OPL_Delay waits for the mixer, and not Playing, which the game asks every tic. */
 extern const music_module_t disc_music_opl_module;
 #define music_opl_module disc_music_opl_module
 static boolean music_on;
@@ -327,20 +344,29 @@ static void MusicShutdown(void)
 
 static void MusicVolume(int volume)
 {
-    if (music_on)
+    if (music_on) {
+        OPL_Lock();
         music_opl_module.SetMusicVolume(volume);
+        OPL_Unlock();
+    }
 }
 
 static void MusicPause(void)
 {
-    if (music_on)
+    if (music_on) {
+        OPL_Lock();
         music_opl_module.PauseMusic();
+        OPL_Unlock();
+    }
 }
 
 static void MusicResume(void)
 {
-    if (music_on)
+    if (music_on) {
+        OPL_Lock();
         music_opl_module.ResumeMusic();
+        OPL_Unlock();
+    }
 }
 
 static void *MusicRegister(void *data, int length)
@@ -356,14 +382,20 @@ static void MusicUnregister(void *handle)
 
 static void MusicPlay(void *handle, boolean looping)
 {
-    if (music_on)
+    if (music_on) {
+        OPL_Lock();
         music_opl_module.PlaySong(handle, looping);
+        OPL_Unlock();
+    }
 }
 
 static void MusicStop(void)
 {
-    if (music_on)
+    if (music_on) {
+        OPL_Lock();
         music_opl_module.StopSong();
+        OPL_Unlock();
+    }
 }
 
 static boolean MusicPlaying(void)

@@ -95,6 +95,14 @@ int disc_opl_render(int16_t *out, unsigned frames)
     return 1;
 }
 
+void disc_opl_tick(unsigned frames)
+{
+    pthread_mutex_lock(&chip_lock);
+    if (open_)
+        advance(frames);
+    pthread_mutex_unlock(&chip_lock);
+}
+
 static int disc_init(unsigned int port_base)
 {
     (void)port_base;
@@ -230,8 +238,8 @@ static void disc_set_paused(int value)
 static void disc_adjust_callbacks(float factor)
 {
     pthread_mutex_lock(&queue_lock);
-    if (queue)
-        OPL_Queue_AdjustCallbacks(queue, current_time, factor);
+    if (queue) /* the queue's times are the music's own: the clock less the pauses */
+        OPL_Queue_AdjustCallbacks(queue, current_time - pause_offset, factor);
     pthread_mutex_unlock(&queue_lock);
 }
 
