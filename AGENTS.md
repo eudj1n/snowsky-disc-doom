@@ -56,7 +56,8 @@ vendored. The public side (releases, the page, the builder) is in [docs/release.
 
 ```sh
 scripts/toolchain.sh make [engine|fbtest|doom]   # build/mips/
-scripts/toolchain.sh make check                  # static, soft float, no FPU instructions
+scripts/toolchain.sh make check                  # builds, then: static, soft float, no FPU instructions
+make test                                        # host tests (tests/host/), sanitizers on
 (cd ../snowsky-disc-qemu && python3 -m emulator.runtime.abi check ../disc-doom/build/mips/doom)
 make card                                        # dist/card/ (card-checks: the check apps)
 node --test site/test/pack.test.mjs              # the page's builder against dist/card/
@@ -72,7 +73,8 @@ Choose checks by impact:
 - **Documentation changes:** no build.
 - **The page or the builder:** `make card`, `node --test site/test/pack.test.mjs`, then the
   page in a browser ([release](docs/release.md#checks)).
-- **Code changes:** `make check`, then the focused emulator run.
+- **Code changes:** `make test`, `make check`, then the focused emulator run. Code that the
+  host tests can reach (`src/input.c`, the mixer, the OPL driver) gets a test with the change.
 - **Before the player:** the whole emulator sequence in [docs/plan.md](docs/plan.md).
 
 ## Platform facts the code relies on

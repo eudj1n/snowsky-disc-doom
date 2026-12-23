@@ -1,11 +1,12 @@
 # DISC Doom: built inside the player's toolchain image.
 #   scripts/toolchain.sh make            fbtest, tonetest and doom (doom adds the platform code in src/)
 #   scripts/toolchain.sh make engine     compile the engine alone (a toolchain check)
-#   scripts/toolchain.sh make check      the ABI checks of every built program
+#   scripts/toolchain.sh make check      build every program, then its ABI checks
+#   make test                            on the host: the host tests (tests/host/), with its cc
 #   make card                            on the host: assemble dist/card/, one app per game in wad/
 #   make card-checks                     on the host: add the check apps (fbtest, tonetest) to it
 ifndef CROSS
-ifeq ($(filter card card-checks clean,$(MAKECMDGOALS)),)
+ifeq ($(filter card card-checks clean test,$(MAKECMDGOALS)),)
 $(error Run through the toolchain image: scripts/toolchain.sh make $(MAKECMDGOALS))
 endif
 endif
@@ -41,13 +42,15 @@ DOOM    := -DNORMALUNIX -DLINUX -D_DEFAULT_SOURCE -DDOOMGENERIC_RESX=320 -DDOOMG
   -DFEATURE_SOUND -Isrc/compat
 LDFLAGS := -static -Wl,--gc-sections -s
 
-# Every object depends on the flags it was built with: a change rebuilds them.
+# Every object and program depends on the flags it was built with: a change rebuilds them.
+# -MMD writes each object's headers to a .d file beside it, so a changed header rebuilds too.
 FLAGS := $(OUT)/.flags
 ifdef CROSS
-$(shell mkdir -p $(OUT); echo '$(CC) $(CFLAGS) $(DOOM)' | cmp -s - $(FLAGS) || echo '$(CC) $(CFLAGS) $(DOOM)' > $(FLAGS))
+$(shell mkdir -p $(OUT); echo '$(CC) $(CFLAGS) $(DOOM) $(LDFLAGS)' | cmp -s - $(FLAGS) || echo '$(CC) $(CFLAGS) $(DOOM) $(LDFLAGS)' > $(FLAGS))
 endif
+DEPS := -MMD -MP
 
-.PHONY: all engine doom fbtest tonetest check card card-checks clean
+.PHONY: all engine doom fbtest tonetest check test card card-checks clean
 all: fbtest tonetest doom
 engine: $(ENGINE_OBJ)
 doom: $(OUT)/doom
@@ -57,35 +60,52 @@ tonetest: $(OUT)/tonetest
 # The engine as upstream wrote it: -fcommon for its old tentative definitions, warnings off.
 $(OUT)/engine/%.o: $(ENGINE)/%.c $(FLAGS)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -fcommon -w $(DOOM) -c $< -o $@
+	$(CC) $(CFLAGS) $(DEPS) -fcommon -w $(DOOM) -c $< -o $@
 
 # Chocolate Doom's files as upstream wrote them, like the engine. Its src/ files get
 # src/compat/choco3.h first: the bits of Chocolate Doom 3's headers that doomgeneric lacks.
 $(OUT)/choco/src/%.o: $(CHOCO)/src/%.c src/compat/choco3.h $(FLAGS)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -fcommon -w $(DOOM) $(CHOCO_INC) -include src/compat/choco3.h -c $< -o $@
+	$(CC) $(CFLAGS) $(DEPS) -fcommon -w $(DOOM) $(CHOCO_INC) -include src/compat/choco3.h -c $< -o $@
 
-$(OUT)/choco/opl/%.o: $(CHOCO)/opl/%.c src/compat/SDL.h $(FLAGS)
+$(OUT)/choco/opl/%.o: $(CHOCO)/opl/%.c $(FLAGS)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -fcommon -w $(DOOM) $(CHOCO_INC) -c $< -o $@
+	$(CC) $(CFLAGS) $(DEPS) -fcommon -w $(DOOM) $(CHOCO_INC) -c $< -o $@
 
-$(OUT)/src/%.o: src/%.c src/disc_audio.h src/opl_disc.h $(FLAGS)
+$(OUT)/src/%.o: src/%.c $(FLAGS)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -fcommon -Wall -Wextra $(DOOM) $(CHOCO_INC) -c $< -o $@
+	$(CC) $(CFLAGS) $(DEPS) -fcommon -Wall -Wextra $(DOOM) $(CHOCO_INC) -c $< -o $@
 
 $(OUT)/doom: $(ENGINE_OBJ) $(CHOCO_OBJ) $(PLATFORM_OBJ)
 	@test -n "$(PLATFORM_OBJ)" || { echo 'No platform code yet: src/*.c (docs/plan.md, step 1)' >&2; exit 1; }
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-$(OUT)/fbtest: tools/fbtest/fbtest.c
+$(OUT)/fbtest: tools/fbtest/fbtest.c $(FLAGS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Wall -Wextra $(LDFLAGS) $< -o $@
 
-$(OUT)/tonetest: tools/tonetest/tonetest.c $(OUT)/src/disc_audio.o
-	$(CC) $(CFLAGS) -Wall -Wextra -Isrc $(LDFLAGS) $^ -lm -o $@
+$(OUT)/tonetest: tools/tonetest/tonetest.c $(OUT)/src/disc_audio.o $(FLAGS)
+	$(CC) $(CFLAGS) -Wall -Wextra -Isrc $(LDFLAGS) $(filter %.c %.o,$^) -lm -o $@
 
-check:
-	scripts/check-binary.sh $(wildcard $(OUT)/doom $(OUT)/fbtest $(OUT)/tonetest)
+-include $(ENGINE_OBJ:.o=.d) $(CHOCO_OBJ:.o=.d) $(PLATFORM_OBJ:.o=.d)
+
+# The checks of what this build makes, not of whatever is on disk.
+check: all
+	scripts/check-binary.sh $(OUT)/doom $(OUT)/fbtest $(OUT)/tonetest
+
+# Host tests: each tests/host/test_*.c includes the source it tests and runs with the
+# sanitizers. HOST_SRC_<name> adds sources to test_<name>; any change in src/ rebuilds them.
+HOSTCC      ?= cc
+HOST_OUT    := build/host
+HOST_CFLAGS := -std=gnu11 -O1 -g -Wall -Wextra -fsanitize=address,undefined \
+  -fno-sanitize-recover=undefined $(DOOM) -Isrc -I$(ENGINE) -I$(CHOCO)/src -I$(CHOCO)/opl
+HOST_TESTS  := $(patsubst tests/host/%.c,$(HOST_OUT)/%,$(wildcard tests/host/test_*.c))
+test: $(HOST_TESTS)
+	@for t in $(HOST_TESTS); do $$t || exit 1; done
+
+$(HOST_OUT)/test_%: tests/host/test_%.c tests/host/test.h $(wildcard src/*.c src/*.h) Makefile
+	@mkdir -p $(@D)
+	$(HOSTCC) $(HOST_CFLAGS) $< $(HOST_SRC_$*) -o $@
 
 # The card's content, as it goes to the microSD root: apps/<name>/ with app.json beside the
 # program. WADs come from wad/ (scripts/fetch-freedoom.sh, or your own copy); none is committed.

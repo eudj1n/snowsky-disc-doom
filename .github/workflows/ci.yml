@@ -1,6 +1,6 @@
 name: CI
-# Every push to main and every pull request: the player's build and its ABI checks, the card
-# with Freedoom, the package builder against it, the release files and the page.
+# Every push to main and every pull request: the host tests, the player's build and its ABI
+# checks, the card with Freedoom, the package builder against it, the release files and the page.
 on:
   push:
     branches: [main]
@@ -19,12 +19,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      - name: The host tests
+        run: make test
       - name: The player's toolchain
         run: docker build --platform linux/amd64 -t disc-doom-toolchain toolchain
       - name: The programs and their ABI checks
-        run: |
-          scripts/toolchain.sh make
-          scripts/toolchain.sh make check
+        run: scripts/toolchain.sh make check
       - name: Freedoom
         run: scripts/fetch-freedoom.sh
       - name: The card, the builder against it, the release files and the page

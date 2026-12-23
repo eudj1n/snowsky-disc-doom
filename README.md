@@ -35,7 +35,8 @@ Install.
 scripts/fetch-freedoom.sh            # Freedoom 0.13.0 into wad/ (checked SHA-256; never committed)
 scripts/toolchain.sh make fbtest     # the player's toolchain in Docker (built on first use)
 scripts/toolchain.sh make doom       # the game: doomgeneric + src/
-scripts/toolchain.sh make check      # static, soft float, no FPU instructions
+scripts/toolchain.sh make check      # builds, then: static, soft float, no FPU instructions
+make test                            # the host tests (tests/host/), with the host's cc
 scripts/smoke.sh <snowsky-disc-qemu checkout>   # headless timedemo under qemu-user
 make card                            # dist/card/: one app per game in wad/
 make card card-checks                # the same, plus the check apps (fbtest, tonetest)

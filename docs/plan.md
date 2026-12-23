@@ -44,6 +44,7 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 | 2026-12-19 | **The first release, `v0.1.0`**, and the page | GitHub | see [release](release.md#releases) |
 | 2026-12-23 | Touch-only controls: the owner's requirements, the current code's problems, a design ([controls-ux](controls-ux.md)) | host: the code and published references | a design; nothing built or played |
 | 2026-12-23 | Port and audio review of `b459d48` ([technical-review](technical-review.md)) | host: the code, isolated probes on the real functions; `make check` and the emulator's `abi check` (`518edd1`) on the existing binaries | ten findings, one P1: effects over 65 536 samples never end (one in Freedoom Phase 1, six in Phase 2); no guest or player run |
+| 2026-12-23 | v0.1.1 step 1 ([plan](v0.2.0.md#1-build-checks-and-host-tests)): host tests (`make test`, sanitizers, in CI), header dependencies, `make check` builds first; the keys and touch moved to `src/input.c` | host; stock V2.73 guest, emulator `18a3473` | 47 checks of today's mapping pass; `doom` 651 700 bytes, `make check` and `abi check` pass; in the guest the layout behaves as recorded: a short touch below the picture fired once (ammo 50 → 49), a 2 s hold five times (→ 44); drags walked and turned; the top band toggled the map; Power opened the menu, taps moved down |
 
 **Next:** [v0.2.0](v0.2.0.md): the review's fixes and touch-only controls. Still open from the
 MVP, and part of v0.2.0's player step: step 7's timedemo and Freedoom 2 on the player.
