@@ -92,6 +92,10 @@ From [doomgeneric_disc.c](../src/doomgeneric_disc.c), by reading:
 | Menus get up, down and Enter, never left or right. | Sliders only go up: the volume cannot be lowered. |
 | A touch's context is taken at touch-down, and nothing cancels held actions when it changes. | A walk or fire held into a menu, a load or a death may outlive it. Not seen on the player; to be checked. |
 
+`v0.1.1`'s input core ([v0.2.0 plan, step 4](v0.2.0.md#4-the-input-core-the-designs-problem-list-review-2)) fixed
+the third, fifth, sixth, seventh (by Vol± held) and eighth rows. The first, second and fourth are
+the new layout's ([controls](controls.md#known-problems)).
+
 ## The proposed layout
 
 ### The lower band: Move and Move + fire

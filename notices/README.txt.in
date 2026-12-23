@@ -10,8 +10,8 @@ menu, to go back to the player.
 
 CONTROLS
 Keys: Play uses, selects and confirms; Play twice is the next weapon; hold Play to fire.
-Vol+ and Vol- walk forward and back (up and down in menus); hold them to strafe. Power opens
-the menu. Touch: drag on the picture to walk and turn, tap it to use; touch below it to fire
+Vol+ and Vol- walk forward and back (up and down in menus); hold them to strafe, or to move
+a menu slider (the volumes). Power opens the menu. Touch: drag on the picture to walk and turn, tap it to use; touch below it to fire
 (hold for continuous fire); tap above it for the map.
 
 doom.args holds the game's arguments: -sfxgain 0..100 and -musicgain 0..400 set the loudness,

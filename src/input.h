@@ -3,7 +3,8 @@
  * The player's keys and touch turned into Doom's key events and mouse turns
  * (docs/controls.md). Nothing here reads a device, the engine or the clock: the caller passes
  * the events, the game's context and the time, so tests on the host can drive it
- * (tests/host/test_input.c).
+ * (tests/host/test_input.c). Each Doom key is pressed while any source holds it (a tap, a
+ * held button, the finger) and released when the last one lets go.
  */
 #ifndef DISC_INPUT_H
 #define DISC_INPUT_H
@@ -28,10 +29,17 @@ struct event32 {
 #define ABS_MT_TRACKING_ID 0x39
 #define BTN_TOUCH 0x14a
 
-/* Where the game is, as the caller reads it from the engine. */
+/* Where the game is, as the caller reads it from the engine. A change in any of the first
+   five releases everything held, and the finger and held buttons count for nothing until
+   they lift. */
 struct input_context {
     int game; /* a level is being played: no menu, not the title's demo */
     int menu; /* Doom's menu is open */
+    int dead; /* in the game, the player is dead */
+    int prompt; /* the menu asks a yes/no question */
+    int typing; /* the menu takes a save's name */
+    int typed; /* that name's length so far */
+    const char *level; /* the level's name, E1M1 or MAP01: a save's name */
 };
 
 #define KEY_NEXT_WEAPON ']' /* unbound in Doom; ours for key_nextweapon */
@@ -46,7 +54,8 @@ void input_release_due(uint64_t now);
 /* The next Doom key event: 1 and the event, or 0 when none waits. */
 int input_pop(int *pressed, unsigned char *key);
 int input_pending(void);
-/* The turn for this I_GetEvent, as a mouse event's data2; 0 for none. */
+/* The turn for this I_GetEvent, as a mouse event's data2; 0 for none. Called every tic, it
+   also sees a context change that comes with no event. */
 int input_turn(const struct input_context *ctx);
 
 /* Defined by the caller: a line for doom.log. */

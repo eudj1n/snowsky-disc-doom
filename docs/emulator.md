@@ -28,6 +28,7 @@ python3 scripts/guest.py power on                 # stock boots to the home scre
 python3 scripts/guest.py launch apps/fbtest/fbtest
 python3 scripts/guest.py shot fbtest              # work/shots/fbtest.png, the live buffer
 python3 scripts/guest.py key play single          # play, volume_up, volume_down; single, double; power single
+python3 scripts/guest.py key volume_down hold --seconds 1   # a hold: 1, a repeat every 40 ms, 0 (and play)
 python3 scripts/guest.py term doom                # SIGTERM to the app, the first step of a Power hold
 python3 scripts/guest.py power-hold doom          # Power hold (0x108): the supervisor ends the app
 python3 scripts/guest.py tap 60 60                # where it is seen on the screen, 0..359; --hold S

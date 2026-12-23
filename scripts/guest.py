@@ -13,6 +13,7 @@ touched. The card is dist/card/ (make card) as the guest's microSD.
   guest.py card                              guest off: dist/card/ becomes the card again
   guest.py launch apps/fbtest/fbtest         ask stock to run an app, as its UI does
   guest.py key play single|double            a key: play, volume_up, volume_down; power single
+  guest.py key volume_down hold --seconds S  a hold as the player sends it: 1, a repeat every 40 ms, 0
   guest.py term doom                         SIGTERM to the app, as the supervisor's Power hold
   guest.py power-hold doom                   Power hold (0x108) while the app runs: the supervisor ends it
   guest.py tap X Y [--hold S]                a touch, as seen on the screen (0..359); 0.3 s
@@ -74,6 +75,24 @@ for i, (x, y) in enumerate(points):
 time.sleep(hold)
 write(ev(3, 0x39, -1) + ev(1, 0x14a, 0) + ev(0, 0, 0))
 '''
+
+
+# A button's hold as the player's kernel reports it: value 1, value 2 about every 40 ms, then 0.
+HOLD = '''
+import struct, sys, time
+path, code, seconds = sys.argv[1], int(sys.argv[2], 16), float(sys.argv[3])
+ev = lambda t, c, v: struct.pack('<iiHHi', 0, 0, t, c, v)
+def write(value):
+    with open(path, 'ab') as f:
+        f.write(ev(1, code, value) + ev(0, 0, 0))
+write(1)
+end = time.monotonic() + seconds
+while time.monotonic() < end:
+    time.sleep(0.04)
+    write(2)
+write(0)
+'''
+HOLD_CODES = {'play': 0x10c, 'volume_up': 0x107, 'volume_down': 0x106}
 
 
 def touch(state, points, hold):
@@ -177,7 +196,8 @@ def main():
     la.add_argument('--long-press-exit', choices=['y', 'n'], default='y')
     k = sub.add_parser('key')
     k.add_argument('name', choices=['play', 'volume_up', 'volume_down', 'power'])
-    k.add_argument('gesture', choices=['single', 'double'])
+    k.add_argument('gesture', choices=['single', 'double', 'hold'])
+    k.add_argument('--seconds', type=float, default=1.0, help='a hold\'s length')
     tm = sub.add_parser('term')
     tm.add_argument('program', help='The app\'s executable name, e.g. doom')
     ph = sub.add_parser('power-hold')
@@ -223,6 +243,12 @@ def main():
     elif args.action == 'key':
         if args.name == 'power' and args.gesture != 'single':
             raise SystemExit('power: single only (its hold is the supervisor\'s exit; the viewer powers off)')
+        if args.gesture == 'hold':
+            if not 0 < args.seconds <= 10:
+                raise SystemExit('--seconds: up to 10')
+            inside(state, 'python3', '-c', HOLD, f'{GUEST}/dev/input/event0', hex(HOLD_CODES[args.name]),
+                   str(args.seconds))
+            return
         code = f"""
 from emulator.runtime.keys import Buttons, CODES
 Buttons('{GUEST}', None).pulse(CODES['{'play_pause' if args.name == 'play' else args.name}']['{args.gesture}'])"""

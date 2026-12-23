@@ -145,14 +145,14 @@
       <table>
         <thead><tr><th>Button</th><th>Press</th><th>Twice</th><th>Hold</th></tr></thead>
         <tbody>
-          <tr><th>Play</th><td>use, open; select in menus</td><td>next weapon</td><td>fire</td></tr>
-          <tr><th>Vol +</th><td>step forward; menu up</td><td>—</td><td>strafe right</td></tr>
-          <tr><th>Vol −</th><td>step back; menu down</td><td>—</td><td>strafe left</td></tr>
+          <tr><th>Play</th><td>use, open; select in menus, yes to a question</td><td>next weapon</td><td>fire</td></tr>
+          <tr><th>Vol +</th><td>step forward; menu up</td><td>—</td><td>strafe right; a slider up</td></tr>
+          <tr><th>Vol −</th><td>step back; menu down</td><td>—</td><td>strafe left; a slider down</td></tr>
           <tr><th>Power</th><td>the menu; back</td><td>—</td><td>quit to the player</td></tr>
         </tbody>
       </table>
       <p class="small">Saving: Power → <em>Save Game</em>, then Play three times. Loading:
-        <em>Load Game</em>, then Play twice.</p>
+        <em>Load Game</em>, then Play twice. Quitting: <em>Quit Game</em>, then Play twice.</p>
     </div>
     <div class="touch">
       <h3>Touch</h3>
@@ -220,7 +220,8 @@
   <details>
     <summary>How loud is it, and how do I change it?</summary>
     <p>The volume buttons are game controls, so the game sets its own loudness, moderate by
-      default. Doom's <em>Options → Sound volume</em> works. For more, edit the game folder's
+      default. Doom's <em>Options → Sound volume</em> sets the effects and the music: hold Vol− or
+      Vol+ on a slider to move it. For more, edit the game folder's
       <code>doom.args</code> on the card: <code>-sfxgain 0…100</code> (effects, default 50),
       <code>-musicgain 0…400</code> (music, default 100) and <code>-dacatt 0…255</code> (the
       output's attenuation in half-decibel steps, default 72; lower is louder, so step down
@@ -234,8 +235,8 @@
   <details>
     <summary>Where are the saves and the log?</summary>
     <p>In the game's folder on the card: <code>.savegame/</code> and <code>doom.log</code>. A
-      save's name is "Y" (Play also types that letter); saving again into the same slot adds
-      another.</p>
+      save is named after its level (E1M1, MAP01). If a save fails, as on a full card, the game
+      says "game not saved." and the slot keeps its old save.</p>
   </details>
   <details>
     <summary>Is it safe for the player?</summary>

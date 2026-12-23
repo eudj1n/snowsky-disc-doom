@@ -31,6 +31,7 @@
 #include "doomstat.h"
 #include "i_system.h"
 #include "m_controls.h"
+#include "p_saveg.h"
 
 #include "input.h"
 #include "screen.h"
@@ -169,12 +170,28 @@ uint32_t DG_GetTicksMs(void)
     return (uint32_t)(now_ms() - start_ms);
 }
 
+/* m_menu.c's state, which no header declares. */
+extern int messageToPrint, saveStringEnter, saveSlot;
+extern boolean messageNeedsInput;
+extern char savegamestrings[10][SAVESTRINGSIZE];
+
 /* Where the game is, for src/input.c. */
 static struct input_context context(void)
 {
+    static char level[8];
+    int game = gamestate == GS_LEVEL && !menuactive && !demoplayback; /* the title runs demos */
+    if (gamemode == commercial)
+        snprintf(level, sizeof level, "MAP%02d", gamemap);
+    else
+        snprintf(level, sizeof level, "E%dM%d", gameepisode, gamemap);
     struct input_context ctx = {
-        .game = gamestate == GS_LEVEL && !menuactive && !demoplayback, /* the title runs demos */
+        .game = game,
         .menu = menuactive,
+        .dead = game && players[consoleplayer].playerstate == PST_DEAD,
+        .prompt = menuactive && messageToPrint && messageNeedsInput,
+        .typing = menuactive && saveStringEnter,
+        .typed = saveStringEnter ? (int)strlen(savegamestrings[saveSlot]) : 0,
+        .level = level,
     };
     return ctx;
 }
@@ -233,8 +250,8 @@ int DG_GetKey(int *pressed, unsigned char *key)
     if (!input_pending())
         poll_input();
     if (!input_pop(pressed, key)) {
-        post_turn(); /* I_GetEvent's loop ends here */
-        return 0;
+        post_turn(); /* I_GetEvent's loop ends here, unless a changed context released keys */
+        return input_pop(pressed, key);
     }
     return 1;
 }
