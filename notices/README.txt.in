@@ -22,7 +22,8 @@ The program "doom" is free software under the GNU General Public License, versio
 (COPYING.txt), and comes with no warranty. This build's source code:
 https://github.com/eudj1n/snowsky-disc-doom/tree/@COMMIT@
 It is built from:
-- doomgeneric (GPL-2.0), the Doom engine of id Software's GPL source release;
+- doomgeneric (GPL-2.0), the Doom engine of id Software's GPL source release, with the
+  changes listed in its third_party/doomgeneric/LOCAL-CHANGES.md;
 - Chocolate Doom 3.1.1's OPL music player and Nuked OPL3 (GPL-2.0-or-later);
 - musl libc 1.2.2, linked in statically (MIT: MUSL-COPYRIGHT.txt).
 The game data (the .wad file) is not part of the program. Freedoom is free under its own

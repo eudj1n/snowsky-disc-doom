@@ -64,9 +64,10 @@ The release files and the page: [releases and the page](docs/release.md).
 | Path | What |
 |---|---|
 | `src/` | Doom's DISC platform code (`DG_*`): framebuffer, keys, touch, timing, `doom.args`, `doom.log`; the audio output and sound module ([sound](docs/audio.md)) |
+| `tests/host/` | Host tests (`make test`): the input mapping, the mixer and the OPL driver, saves, the framebuffer pages |
 | `tools/fbtest/` | The pipeline check app, and the reference for the platform code |
 | `tools/tonetest/` | The audio check app: left, right and both, in `managed` and `self` mode |
-| `third_party/doomgeneric/` | doomgeneric at `e257a09`, as upstream has it |
+| `third_party/doomgeneric/` | doomgeneric at `e257a09`, with the changes in its [LOCAL-CHANGES.md](third_party/doomgeneric/LOCAL-CHANGES.md) |
 | `third_party/chocolate-doom/` | Chocolate Doom 3.1.1's OPL music player and Nuked OPL3, as upstream has them ([README](third_party/chocolate-doom/README.md)) |
 | `tools/icon/` | `make_icon.py`, which draws `app/icon.png` (our own artwork) |
 | `app/` | The app folders: one per game (Freedoom, Doom, Doom II, …) and the check apps ([README](app/README.md)); `make card` adds the programs and WADs |

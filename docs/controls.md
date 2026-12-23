@@ -57,7 +57,8 @@ Through Doom's own menu (Power opens it): **Save Game**, then Play three times â
 slots, pick one (Play's `y` becomes the slot's name, "Y"), and save ("game saved."). Saving
 over a slot again adds a `Y` to its name. **Load Game**, then Play twice. The saves live in
 the app's own `.savegame/` folder, so each game keeps its own. No key gesture for them, by the
-owner's choice (2026-12-19).
+owner's choice (2026-12-19). If a save fails (a full or read-only card), Doom says "game not
+saved." and the slot keeps what it had (from v0.1.1).
 
 ## Known problems
 

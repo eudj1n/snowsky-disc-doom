@@ -14,6 +14,9 @@
 //
 // DESCRIPTION:  none
 //
+// Changed for the FiiO SNOWSKY DISC port on 2026-12-23: G_DoSaveGame checks the save and
+// keeps the old slot when it fails. See ../LOCAL-CHANGES.md; each change is marked [disc].
+//
 
 
 
@@ -1607,11 +1610,16 @@ G_SaveGame
     sendsave = true;
 }
 
+// [disc] src/save.c.
+int disc_close_save(FILE *stream, int write_error);
+int disc_replace_save(const char *temp, const char *slot, int written);
+
 void G_DoSaveGame (void) 
 { 
     char *savegame_file;
     char *temp_savegame_file;
     char *recovery_savegame_file;
+    int saved; // [disc]
 
     recovery_savegame_file = NULL;
     temp_savegame_file = P_TempSaveGameFile();
@@ -1656,8 +1664,9 @@ void G_DoSaveGame (void)
     }
     
     // Finish up, close the savegame file.
+    // [disc] Checked, with the writes.
 
-    fclose(save_stream);
+    saved = disc_close_save(save_stream, savegame_error);
 
     if (recovery_savegame_file != NULL)
     {
@@ -1671,14 +1680,16 @@ void G_DoSaveGame (void)
 
     // Now rename the temporary savegame file to the actual savegame
     // file, overwriting the old savegame if there was one there.
+    // [disc] Only a complete file, and with no remove() first: rename() replaces the old
+    // savegame, which otherwise stays as it was.
 
-    remove(savegame_file);
-    rename(temp_savegame_file, savegame_file);
+    saved = disc_replace_save(temp_savegame_file, savegame_file, saved);
     
     gameaction = ga_nothing;
     M_StringCopy(savedescription, "", sizeof(savedescription));
 
-    players[consoleplayer].message = DEH_String(GGSAVED);
+    // [disc] Only after success.
+    players[consoleplayer].message = saved ? DEH_String(GGSAVED) : "game not saved.";
 
     // draw the pattern into the back screen
     R_FillBackScreen ();	

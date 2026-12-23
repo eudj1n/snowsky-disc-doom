@@ -153,7 +153,9 @@ the player. The fix is cheap.
 wrote out of bounds under AddressSanitizer.
 
 **Fix:** pick the back page from 0 and 1 explicitly and keep the original offset only to
-restore it at exit. The first clear also writes the page on display; clear only the back page.
+restore it at exit. Keep clearing both pages: `DG_DrawFrame` writes only the picture's rows, so
+a page left uncleared would keep stock's screen around the picture. (Corrected on 2026-12-23;
+this said to clear only the back page.)
 
 ## 9. P3: a negative sample is shifted left
 

@@ -23,8 +23,9 @@ vendored. The public side (releases, the page, the builder) is in [docs/release.
 ## Rules
 
 - **Licences.** The repository is GPL-2.0; new source files carry a GPL-2.0-or-later header.
-  `third_party/doomgeneric/` is upstream `e257a09` as is: change it only when the platform
-  layer cannot do the job, and list every change in `third_party/doomgeneric/LOCAL-CHANGES.md`.
+  `third_party/doomgeneric/` is upstream `e257a09` with the changes listed in its
+  `LOCAL-CHANGES.md`. Change it only when the platform layer cannot do the job; mark each
+  change `[disc]`, say so in the file's header with the date, and list it there.
   FiiO's example repository (GoldMinerFangFish/snowsky_disc_third_party_application) and the
   linuxct SDK have **no licence**: read them for facts, never copy their code. Never download
   from linuxct's firmware mirror.

@@ -7,7 +7,8 @@
  * of the round 360x360 panel, which is mounted upside down. Keys come from event0 as the
  * kernel's gesture codes, touch from event1 (tools/fbtest/fbtest.c is the tested reference for
  * the framebuffer and both devices); src/input.c turns them into Doom's input (docs/controls.md).
- * Output goes to doom.log here: the supervisor would append stderr to internal flash.
+ * Output goes to doom.log here, or nowhere: the supervisor would append stderr to internal
+ * flash. Each key and tap is logged, up to EVENT_LINES of them.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -97,16 +98,18 @@ void DG_Init(void)
         I_Error("disc: /dev/fb0: %s", strerror(errno));
     printf("disc: fb0 %ux%u virtual %ux%u bpp %u line %u red@%u\n", var.xres, var.yres, var.xres_virtual,
            var.yres_virtual, var.bits_per_pixel, fix.line_length, var.red.offset);
-    if (var.xres != PANEL || var.yres != PANEL || var.bits_per_pixel != 32 || var.yres_virtual < 2 * PANEL)
+    if (var.xres != PANEL || var.yres != PANEL || var.bits_per_pixel != 32 || var.yres_virtual < 2 * PANEL ||
+        fix.line_length < PANEL * 4 || fix.smem_len < (size_t)2 * PANEL * fix.line_length)
         I_Error("disc: unexpected framebuffer geometry");
     fbmem = mmap(NULL, fix.smem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fbfd, 0);
     if (fbmem == MAP_FAILED) {
         fbmem = NULL;
         I_Error("disc: mmap: %s", strerror(errno));
     }
-    first_yoffset = var.yoffset;
-    page = var.yoffset / var.yres;
-    /* Both pages black once: DG_DrawFrame then writes only the picture's rows. */
+    first_yoffset = var.yoffset; /* only to give it back at exit */
+    page = screen_start_page(var.yoffset, var.yres);
+    /* Pages 0 and 1 black once, the one on display too: DG_DrawFrame then writes only the
+       picture, so whatever else either page held would stay around it. */
     memset(fbmem, 0, (size_t)2 * var.yres * fix.line_length);
     atexit(restore_screen);
     I_AtExit(quit, false);
@@ -146,19 +149,12 @@ static void frame_stats(void)
     tics_since = gametic;
 }
 
-/* The picture's rows into the page not shown, rotated 180 degrees, then pan to it. */
+/* The picture into the page not shown, then pan to it. */
 void DG_DrawFrame(void)
 {
     frame_stats();
     page ^= 1;
-    uint8_t *base = fbmem + (size_t)page * var.yres * fix.line_length;
-    for (int y = 0; y < DOOMGENERIC_RESY; y++) {
-        const uint32_t *src = DG_ScreenBuffer + y * DOOMGENERIC_RESX;
-        uint32_t *dst = (uint32_t *)(base + (size_t)(PANEL - 1 - (VIEW_Y + y)) * fix.line_length)
-                        + (PANEL - 1 - VIEW_X);
-        for (int x = 0; x < DOOMGENERIC_RESX; x++)
-            *dst-- = src[x];
-    }
+    screen_draw(fbmem + (size_t)page * var.yres * fix.line_length, fix.line_length, DG_ScreenBuffer);
     var.yoffset = page * var.yres;
     ioctl(fbfd, FBIOPAN_DISPLAY, &var);
 }
@@ -183,8 +179,18 @@ static struct input_context context(void)
     return ctx;
 }
 
+/* A key's or a tap's line: the first EVENT_LINES of them, about 50 KB, then a note. A long
+   session's log grows only by the stats lines, one of each per 10 s. */
+#define EVENT_LINES 2000
 void input_log(const char *format, ...)
 {
+    static unsigned lines;
+    if (lines > EVENT_LINES)
+        return;
+    if (lines++ == EVENT_LINES) {
+        printf("disc: %d key and tap lines; no more of them in this log\n", EVENT_LINES);
+        return;
+    }
     va_list args;
     va_start(args, format);
     vprintf(format, args);
@@ -198,7 +204,7 @@ static void poll_input(void)
     /* read() == 0 is the emulator's quiet file; EAGAIN the player's quiet device. */
     while (keys_fd >= 0 && read(keys_fd, &e, sizeof e) == (ssize_t)sizeof e)
         if (e.type == EV_KEY) {
-            printf("disc: key 0x%x %d\n", e.code, e.value);
+            input_log("disc: key 0x%x %d\n", e.code, e.value);
             input_key(e.code, e.value, &ctx, now_ms());
         }
     while (touch_fd >= 0 && read(touch_fd, &e, sizeof e) == (ssize_t)sizeof e)
@@ -277,14 +283,27 @@ static void wait_for_tic(void)
     last = now;
 }
 
+/* stdout and stderr to doom.log in our folder, or to /dev/null if that fails (a full or
+   read-only card): never left to the supervisor, which appends them to internal flash. */
+static void redirect_output(void)
+{
+    int fd = open("doom.log", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0 || dup2(fd, 1) < 0 || dup2(fd, 2) < 0) {
+        if (fd > 2)
+            close(fd);
+        fd = open("/dev/null", O_WRONLY | O_CLOEXEC);
+        if (fd >= 0) {
+            dup2(fd, 1);
+            dup2(fd, 2);
+        }
+    }
+    if (fd > 2)
+        close(fd);
+}
+
 int main(int argc, char **argv)
 {
-    int log = open("doom.log", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
-    if (log >= 0) {
-        dup2(log, 1);
-        dup2(log, 2);
-        close(log);
-    }
+    redirect_output();
     setvbuf(stdout, NULL, _IOLBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
     printf("disc: start, pid %d, argc %d:", (int)getpid(), argc);
