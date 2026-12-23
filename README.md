@@ -74,7 +74,7 @@ The release files and the page: [releases and the page](docs/release.md).
 | `.github/workflows/` | CI; the release draft on a tag; the page on a published release |
 | `toolchain/` | The player's static soft-float toolchain (musl, GCC 11.2.1, pinned) |
 | `scripts/` | `toolchain.sh`, `guest.py` (emulator), `smoke.sh` (qemu-user), `wavstat.py` (WAV levels), `fetch-freedoom.sh`, `check-binary.sh`, `site.mjs` (release files and the page) |
-| `docs/` | [plan](docs/plan.md), [controls](docs/controls.md), [sound](docs/audio.md), [emulator](docs/emulator.md), [release](docs/release.md), [feasibility](docs/feasibility.md) |
+| `docs/` | [plan](docs/plan.md), [controls](docs/controls.md), [sound](docs/audio.md), [emulator](docs/emulator.md), [release](docs/release.md), [feasibility](docs/feasibility.md); for v0.2.0: [the plan](docs/v0.2.0.md), [touch-only controls](docs/controls-ux.md), [port and audio review](docs/technical-review.md) |
 
 ## Licences
 

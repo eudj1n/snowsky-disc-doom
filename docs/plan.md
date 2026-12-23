@@ -42,8 +42,11 @@ the emulator's use and its gaps are in [emulator.md](emulator.md).
 | 2026-12-19 | The page and its builder; Freedoom 2 | Chrome; stock V2.73 guest, emulator `18a3473`; qemu-user | the builder's packages equal `make card`'s; its Freedoom 2 package installed and played in the guest with its own icon; Freedoom 2's music under qemu-user ([release](release.md#checked)) |
 | 2026-12-19 | The new touch layout on the player (`d001ea9`) | the owner's player, V2.73 | works, per the owner; kept as it is ([controls](controls.md#checked)) |
 | 2026-12-19 | **The first release, `v0.1.0`**, and the page | GitHub | see [release](release.md#releases) |
+| 2026-12-23 | Touch-only controls: the owner's requirements, the current code's problems, a design ([controls-ux](controls-ux.md)) | host: the code and published references | a design; nothing built or played |
+| 2026-12-23 | Port and audio review of `b459d48` ([technical-review](technical-review.md)) | host: the code, isolated probes on the real functions; `make check` and the emulator's `abi check` (`518edd1`) on the existing binaries | ten findings, one P1: effects over 65 536 samples never end (one in Freedoom Phase 1, six in Phase 2); no guest or player run |
 
-**Next:** step 7's timedemo on the player; Freedoom 2 on the player.
+**Next:** [v0.2.0](v0.2.0.md): the review's fixes and touch-only controls. Still open from the
+MVP, and part of v0.2.0's player step: step 7's timedemo and Freedoom 2 on the player.
 
 ## Steps
 

@@ -1,5 +1,8 @@
 # Controls
 
+What the app does now (`v0.1.0`). The touch-only design that is to replace it is in
+[controls-ux.md](controls-ux.md), planned for [v0.2.0](v0.2.0.md).
+
 What `src/doomgeneric_disc.c` does with the player's keys and touch. "Logical" coordinates are
 what the user sees, 0..359 from the top left; the touch panel reports them rotated by 180°.
 The picture is 320×200 at logical (20, 80): the band above it is y < 80, the band below it
@@ -55,6 +58,14 @@ slots, pick one (Play's `y` becomes the slot's name, "Y"), and save ("game saved
 over a slot again adds a `Y` to its name. **Load Game**, then Play twice. The saves live in
 the app's own `.savegame/` folder, so each game keeps its own. No key gesture for them, by the
 owner's choice (2026-12-19).
+
+## Known problems
+
+Found by reading the code on 2026-12-23 ([controls-ux](controls-ux.md#problems-in-the-current-code)):
+- Menus get no left or right, so sliders only go up: the volume cannot be lowered.
+- A small sideways drag (7–10 px) can turn and then use, or open the map, on release.
+- Play's hold and the bottom band press the same fire key: releasing one stops the other's fire.
+- Walking jumps from standing to a full run.
 
 ## Checked
 
