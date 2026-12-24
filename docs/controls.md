@@ -87,6 +87,8 @@ the stray `Y` in save names, and held actions across a change of context. Left f
 
 ## Checked
 
+On the owner's player on 2026-12-24, `v0.1.1` (the pre-release): all correct, per the owner.
+
 In the emulator on 2026-12-23 (stock V2.73 guest, emulator `18a3473`), `v0.1.1`'s input core:
 the menu opened while a touch below the picture fired, and while Play was held: the fire
 stopped with it (ammo 50 → 46 and 46 → 42 before the menu, unchanged after it closed and 2 s

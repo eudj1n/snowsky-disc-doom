@@ -78,7 +78,7 @@ Environments → `github-pages` → deployment branches and tags: add the tag ru
 | Tag | Date | What |
 |---|---|---|
 | `v0.1.0` | 2026-12-19 | The first: Doom, Doom II, Final Doom and Freedoom (Phase 1 and 2) as apps, effects and OPL music, keys and touch, the page and its builder |
-| `v0.1.1` | 2026-12-23 | Pre-release, to try on the player. The [review's](technical-review.md) fixes: long effects end, a failed save keeps the old slot, the log never reaches internal flash. The input core: menu sliders both ways (Vol± held), saves named after the level, held actions released on a change of context ([plan](v0.2.0.md#order)) |
+| `v0.1.1` | 2026-12-24 | A pre-release on 2026-12-23, made the release once it worked on the owner's player. The [review's](technical-review.md) fixes: long effects end, a failed save keeps the old slot, the log never reaches internal flash. The input core: menu sliders both ways (Vol± held), saves named after the level, held actions released on a change of context ([plan](v0.2.0.md#order)) |
 
 ## Checked
 

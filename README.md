@@ -8,10 +8,10 @@ player's own file browser, and the player's own screen comes back when it ends.
 **[The page](https://eudj1n.github.io/snowsky-disc-doom/)**: install, controls, a ready
 Freedoom package, and a builder that packs your own Doom WAD in the browser.
 
-**Status (2026-12-19): Doom, Doom II and Freedoom play on the player, with sound effects and
-OPL music,** 35 fps, keys and touch ([controls](docs/controls.md)); Doom's menu saves, loads
-and quits ([plan](docs/plan.md)). Each game is its own app with our icon. Commercial WADs are
-the user's own: never included.
+**Status (2026-12-24, `v0.1.1`): Doom, Doom II and Freedoom play on the player, with sound
+effects and OPL music,** 35 fps, keys and touch ([controls](docs/controls.md)); Doom's menu
+saves, loads and quits, and Vol± held moves its sliders ([plan](docs/plan.md)). Each game is
+its own app with our icon. Commercial WADs are the user's own: never included.
 
 | E1M1 in the emulator | the menu |
 |---|---|
